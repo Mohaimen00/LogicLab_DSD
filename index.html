@@ -1,0 +1,2658 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="author" content="Mohaimen0" />
+  <title>LogicLab DSD — Digital System Design Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ==================== THEME VARIABLES (CARBON GRAPHITE DARK & PAPER LIGHT) ==================== */
+    :root {
+      --bg-app: #111215;
+      --bg-panel: #17191e;
+      --bg-elevated: #1e2128;
+      --bg-hover: #272b34;
+      --bg-canvas: #13151a;
+      --bg-code: #101216;
+      --border-subtle: #2a2e38;
+      --border-strong: #3b414f;
+      --text-primary: #eceef2;
+      --text-secondary: #9ca3af;
+      --text-muted: #6b7280;
+      --grid-dot: rgba(156, 163, 175, 0.18);
+      --accent: #3b82f6;
+      --signal-high: #22c55e;
+      --signal-low: #6b7280;
+      --gate-fill: #1e2128;
+      --gate-fill-off: #17191e;
+      --gate-stroke: #9ca3af;
+      --gate-text: #eceef2;
+      --seg-off: #262a33;
+      --kmap-zero-bg: #13151a;
+      --kmap-header-bg: #1a1d24;
+      --vhdl-kw: #60a5fa;
+      --vhdl-type: #34d399;
+      --vhdl-op: #fbbf24;
+      --vhdl-comment: #6b7280;
+      --vhdl-lit: #f87171;
+    }
+
+    html.light {
+      --bg-app: #f3f4f6;
+      --bg-panel: #ffffff;
+      --bg-elevated: #f8f9fa;
+      --bg-hover: #eef0f3;
+      --bg-canvas: #fafafa;
+      --bg-code: #f8f9fa;
+      --border-subtle: #d8dce3;
+      --border-strong: #b4bcc8;
+      --text-primary: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --grid-dot: rgba(107, 114, 128, 0.24);
+      --accent: #2563eb;
+      --signal-high: #16a34a;
+      --signal-low: #9ca3af;
+      --gate-fill: #ffffff;
+      --gate-fill-off: #f3f4f6;
+      --gate-stroke: #374151;
+      --gate-text: #111827;
+      --seg-off: #e5e7eb;
+      --kmap-zero-bg: #ffffff;
+      --kmap-header-bg: #f3f4f6;
+      --vhdl-kw: #1d4ed8;
+      --vhdl-type: #047857;
+      --vhdl-op: #b45309;
+      --vhdl-comment: #6b7280;
+      --vhdl-lit: #dc2626;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      overflow-x: hidden;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Theme helper utilities */
+    .th-app { background-color: var(--bg-app); }
+    .th-panel { background-color: var(--bg-panel); }
+    .th-elevated { background-color: var(--bg-elevated); }
+    .th-canvas { background-color: var(--bg-canvas); }
+    .th-code { background-color: var(--bg-code); }
+    .th-border { border-color: var(--border-subtle); }
+    .th-border-strong { border-color: var(--border-strong); }
+    .th-text { color: var(--text-primary); }
+    .th-text-sec { color: var(--text-secondary); }
+    .th-text-muted { color: var(--text-muted); }
+
+    /* Dynamic pan/zoom dot grid for both Drawn and Minimized viewports */
+    .grid-viewport {
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--grid-dot) 1.15px, transparent 1.15px);
+      background-size: 20px 20px;
+      background-position: 0px 0px;
+      touch-action: none;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-canvas); }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+    /* Gate & pin interactions */
+    .gate-node {
+      user-select: none;
+      touch-action: none;
+      background-color: var(--bg-elevated);
+      border-color: var(--border-strong);
+      transition: box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .gate-node.selected {
+      box-shadow: 0 0 0 2px #3b82f6;
+      border-color: #3b82f6 !important;
+    }
+
+    .pin-dot {
+      transition: transform 0.1s ease, background-color 0.1s ease;
+      cursor: crosshair;
+    }
+    .pin-dot:hover {
+      transform: scale(1.35);
+    }
+
+    @keyframes pinPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.75); transform: scale(1.25); }
+      50% { box-shadow: 0 0 0 5px rgba(59, 130, 246, 0); transform: scale(1.4); }
+    }
+    .pin-compatible {
+      background-color: #3b82f6 !important;
+      border-color: #ffffff !important;
+      animation: pinPulse 1.1s infinite ease-in-out;
+      z-index: 40;
+    }
+    .pin-active-source {
+      background-color: #60a5fa !important;
+      border-color: #ffffff !important;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+      transform: scale(1.25);
+    }
+
+    /* Wire interactions */
+    .wire-hit {
+      cursor: pointer;
+      fill: none;
+      stroke: transparent;
+      stroke-width: 14;
+    }
+    .wire-visible {
+      pointer-events: none;
+      transition: stroke 0.12s ease;
+    }
+    .wire-group:hover .wire-visible {
+      stroke-width: 3.8 !important;
+    }
+    .wire-selected .wire-visible {
+      stroke: #ef4444 !important;
+      stroke-width: 3.8 !important;
+    }
+
+    @keyframes slideInToast {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .toast-anim { animation: slideInToast 0.16s ease-out forwards; }
+
+    /* VHDL syntax highlighting */
+    .vhdl-kw { color: var(--vhdl-kw); font-weight: 600; }
+    .vhdl-type { color: var(--vhdl-type); font-weight: 500; }
+    .vhdl-op { color: var(--vhdl-op); font-weight: 600; }
+    .vhdl-comment { color: var(--vhdl-comment); font-style: italic; }
+    .vhdl-lit { color: var(--vhdl-lit); font-weight: 600; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-blue-500/25">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="th-panel border-b th-border sticky top-0 z-40">
+    <div class="max-w-full mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-md th-elevated border th-border-strong flex items-center justify-center text-blue-500">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h4M4 17h4M8 4v16h4a8 8 0 0 0 0-16H8zM20 12h2"/>
+          </svg>
+        </div>
+        <h1 class="text-sm sm:text-base font-bold th-text leading-tight tracking-tight">
+          LogicLab DSD
+        </h1>
+      </div>
+
+      <!-- Center: Simulation ON/OFF Toggle -->
+      <div class="flex items-center gap-2.5 th-elevated border th-border-strong rounded-md px-3 py-1">
+        <div class="flex items-center gap-1.5">
+          <span id="simStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 transition-all"></span>
+          <span class="text-xs font-semibold th-text">Simulation</span>
+        </div>
+        <button id="btnSimToggle" role="switch" aria-checked="true" class="relative inline-flex h-4 w-9 items-center rounded-full bg-emerald-600 transition-colors focus:outline-none cursor-pointer">
+          <span id="simToggleKnob" class="inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform translate-x-5"></span>
+        </button>
+        <span id="simStatusLabel" class="text-[11px] font-mono-code font-bold text-emerald-500 w-6">ON</span>
+      </div>
+
+      <!-- Right: Presets, Undo, Clear, Theme, Guide -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div class="flex items-center gap-1.5 th-elevated border th-border-strong rounded-md px-2.5 py-1">
+          <span class="text-[11px] font-medium th-text-muted hidden sm:inline">Preset:</span>
+          <select id="presetSelect" class="text-xs font-semibold th-text th-elevated focus:outline-none cursor-pointer pr-1">
+            <option value="redundant">Redundant Circuit Demo (6 → 2 Gates)</option>
+            <option value="halfadder">Half Adder (A, B → Sum, Cout)</option>
+            <option value="fulladder">Full Adder (A, B, Cin → Sum, Cout)</option>
+            <option value="mux2to1">2-to-1 Multiplexer (S, D0, D1 → Y)</option>
+            <option value="dec2to4">2-to-4 Decoder (A, B → Y0–Y3)</option>
+            <option value="majority3">3-Bit Majority Voter (A, B, C → Maj)</option>
+            <option value="bcd7seg">BCD to 7-Segment Decoder (0–9)</option>
+          </select>
+        </div>
+
+        <button id="btnUndo" disabled class="px-2.5 py-1 text-xs font-semibold th-text th-elevated border th-border-strong rounded-md transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:border-blue-500" title="Undo (Ctrl+Z)">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+          Undo
+        </button>
+
+        <button id="btnClearCanvas" class="px-2.5 py-1 text-xs font-semibold text-rose-500 th-elevated hover:bg-rose-500/10 border th-border-strong hover:border-rose-500/40 rounded-md transition flex items-center gap-1" title="Clear canvas">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          Clear
+        </button>
+
+        <!-- Light / Dark Mode Toggle -->
+        <button id="btnThemeToggle" class="p-1.5 th-elevated border th-border-strong rounded-md th-text hover:border-blue-500 transition" title="Toggle Light / Dark Mode">
+          <svg id="iconSun" class="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="iconMoon" class="w-3.5 h-3.5 text-blue-600 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+
+        <!-- Help Popover -->
+        <div class="relative">
+          <button id="btnHelp" class="px-2.5 py-1 text-xs font-semibold th-text th-elevated border th-border-strong hover:border-blue-500 rounded-md transition flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Guide
+          </button>
+          <div id="helpPopover" class="hidden absolute right-0 mt-2 w-80 th-elevated border th-border-strong rounded-lg shadow-xl p-4 z-50 text-xs th-text-sec space-y-2.5">
+            <div class="flex items-center justify-between border-b th-border pb-2">
+              <span class="font-bold th-text text-sm">Controls & Shortcuts</span>
+              <button id="btnCloseHelp" class="th-text-muted hover:text-rose-500 font-bold text-base leading-none">&times;</button>
+            </div>
+            <ul class="space-y-1.5 list-disc pl-4">
+              <li><strong class="th-text">Click-to-Click Wiring:</strong> Left-click any pin, move mouse, then left-click a glowing target pin. Click empty space or <kbd class="px-1 th-app rounded border th-border">Esc</kbd> to cancel.</li>
+              <li><strong class="th-text">Double-Click Rename:</strong> Double left-click any Input, Output LED, or 7-Segment Display label to rename it inline.</li>
+              <li><strong class="th-text">Multi-Select & Group Drag:</strong> Hold <kbd class="px-1 th-app rounded border th-border">Ctrl</kbd> (or <kbd class="px-1 th-app rounded border th-border">Cmd</kbd>) and click nodes to select multiple, then drag them together or press <kbd class="px-1 th-app rounded border th-border">Del</kbd>.</li>
+              <li><strong class="th-text">Pan & Zoom:</strong> Left-click drag empty space to pan, scroll wheel to zoom (works in both Drawn & Minimized Circuit tabs).</li>
+              <li><strong class="th-text">Undo:</strong> Press <kbd class="px-1 th-app rounded border th-border">Ctrl+Z</kbd> or click Undo.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN SPLIT-SCREEN WORKSPACE ==================== -->
+  <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- ==================== LEFT PANEL (60%): CIRCUIT WORKSPACE ==================== -->
+    <section class="w-full lg:w-[60%] flex flex-col border-b lg:border-b-0 lg:border-r th-border th-canvas min-h-[540px] lg:h-[calc(100vh-49px)]">
+
+      <!-- Workspace Mode Tabs + Status -->
+      <div class="th-panel border-b th-border px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex th-app p-0.5 rounded-md border th-border">
+          <button id="tabDrawnCircuit" class="px-3 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>
+            Drawn Circuit
+          </button>
+          <button id="tabMinCircuit" class="px-3 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Minimized Circuit
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-[11px]">
+          <span class="flex items-center gap-1.5 th-text-sec">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> HIGH (1)
+          </span>
+          <span class="flex items-center gap-1.5 th-text-sec">
+            <span class="w-2 h-2 rounded-full bg-gray-500"></span> LOW (0)
+          </span>
+          <span id="ioCounterBadge" class="px-2 py-0.5 rounded th-elevated border th-border font-mono-code text-[11px] th-text-sec">
+            IN: 0/4 • OUT: 0
+          </span>
+        </div>
+      </div>
+
+      <!-- ===== VIEW 1: DRAWN CIRCUIT EDITOR ===== -->
+      <div id="viewDrawnCircuit" class="flex-1 flex flex-col relative overflow-hidden">
+        <!-- Component Palette Toolbar -->
+        <div class="th-panel border-b th-border px-3 py-1.5 flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-bold uppercase tracking-wider th-text-muted mr-1">Components:</span>
+          <button data-add="INPUT" class="palette-btn px-2.5 py-1 text-xs font-semibold rounded th-elevated th-text border th-border-strong hover:border-emerald-500 transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Input
+          </button>
+          <button data-add="OUTPUT" class="palette-btn px-2.5 py-1 text-xs font-semibold rounded th-elevated th-text border th-border-strong hover:border-amber-500 transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span> Output LED
+          </button>
+          <button data-add="SEVENSEG" class="palette-btn px-2.5 py-1 text-xs font-semibold rounded th-elevated th-text border th-border-strong hover:border-rose-500 transition flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-xs bg-rose-500"></span> 7-Segment
+          </button>
+          <div class="h-4 w-px bg-gray-500/30 mx-1 hidden sm:block"></div>
+          <button data-add="AND" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">AND</button>
+          <button data-add="OR" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">OR</button>
+          <button data-add="NOT" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">NOT</button>
+          <button data-add="NAND" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">NAND</button>
+          <button data-add="NOR" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">NOR</button>
+          <button data-add="XOR" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">XOR</button>
+          <button data-add="XNOR" class="palette-btn px-2.5 py-1 text-xs font-mono-code font-semibold rounded th-elevated th-text border th-border-strong hover:border-blue-500 transition">XNOR</button>
+        </div>
+
+        <!-- Infinite Pan & Zoom Viewport -->
+        <div id="canvasViewport" class="grid-viewport flex-1 relative overflow-hidden cursor-grab active:cursor-grabbing">
+          <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left" style="width: 1px; height: 1px;">
+            <svg id="wireLayer" class="absolute top-0 left-0 overflow-visible pointer-events-none z-10" width="1" height="1">
+              <g id="wiresGroup" class="pointer-events-auto"></g>
+              <path id="previewWire" d="" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="6 4" class="hidden" />
+            </svg>
+            <div id="nodesLayer" class="absolute top-0 left-0 z-20"></div>
+          </div>
+
+          <!-- Floating Bottom-Left Zoom & Recenter Controls -->
+          <div class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 th-panel border th-border-strong rounded-md p-1 shadow-md">
+            <button id="btnZoomOut" class="w-7 h-7 rounded th-text-sec hover:th-text hover:bg-blue-500/10 flex items-center justify-center font-bold text-sm transition" title="Zoom Out">−</button>
+            <span id="zoomBadge" class="px-2 text-xs font-mono-code font-semibold th-text min-w-[46px] text-center">100%</span>
+            <button id="btnZoomIn" class="w-7 h-7 rounded th-text-sec hover:th-text hover:bg-blue-500/10 flex items-center justify-center font-bold text-sm transition" title="Zoom In">+</button>
+            <div class="w-px h-4 bg-gray-500/30 mx-0.5"></div>
+            <button id="btnRecenter" class="px-2 h-7 rounded text-xs font-semibold text-blue-500 hover:bg-blue-500/10 flex items-center gap-1 transition" title="Recenter & Fit Circuit">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+              Recenter
+            </button>
+          </div>
+
+          <!-- Subtle Bottom-Right Author Credit -->
+          <div class="absolute bottom-3 right-3 z-30 pointer-events-none select-none">
+            <span class="px-2 py-1 rounded th-panel/90 border th-border text-[11px] th-text-muted">
+              Created by <a href="https://github.com/Mohaimen00" target="_blank" rel="noopener noreferrer" class="pointer-events-auto font-semibold text-blue-500 hover:underline">Mohaimen0</a>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== VIEW 2: MINIMIZED CIRCUIT AUTO-RENDERER WITH PAN, ZOOM & 2-INPUT TOGGLE ===== -->
+      <div id="viewMinCircuit" class="hidden flex-1 flex flex-col overflow-hidden th-canvas">
+        <!-- Toolbar -->
+        <div class="th-panel border-b th-border px-4 py-2 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-7 h-7 rounded-md th-elevated border th-border-strong text-blue-500 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              </span>
+              <div>
+                <div class="text-xs font-bold th-text flex flex-wrap items-center gap-2">
+                  <span id="gateCompareText">Drawn Gates: 0 → Minimized Gates: 0</span>
+                  <span id="gateReductionBadge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">Optimal</span>
+                </div>
+                <p id="minSubtitle" class="text-[11px] th-text-muted">Auto-generated 2-level AND-OR schematic from Quine-McCluskey minimal SOP</p>
+              </div>
+            </div>
+
+            <!-- Convert to 2-Input Gates Toggle -->
+            <label class="flex items-center gap-2 cursor-pointer th-elevated border th-border-strong rounded-md px-2.5 py-1 select-none">
+              <input id="chkTwoInputGates" type="checkbox" class="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer" />
+              <span class="text-xs font-semibold th-text">Convert to 2-Input Gates</span>
+            </label>
+          </div>
+
+          <!-- Output Selector + Equation Pill -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 overflow-x-auto pb-0.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider th-text-muted shrink-0">Output:</span>
+              <div id="minCircuitOutputSelector" class="flex items-center gap-1"></div>
+            </div>
+            <div id="minBannerEq" class="font-mono-code text-xs font-bold text-blue-500 th-elevated px-2.5 py-1 rounded border th-border-strong">
+              F = 0
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Pan & Zoom Minimized Schematic Viewport -->
+        <div id="minViewport" class="grid-viewport flex-1 relative overflow-hidden cursor-grab active:cursor-grabbing">
+          <div id="minWorld" class="absolute top-0 left-0 origin-top-left">
+            <div id="minCircuitSvgContainer" class="p-6"></div>
+          </div>
+
+          <!-- Floating Bottom-Left Zoom & Recenter Controls for Minimized Circuit -->
+          <div class="absolute bottom-3 left-3 z-30 flex items-center gap-0.5 th-panel border th-border-strong rounded-md p-1 shadow-md">
+            <button id="btnMinZoomOut" class="w-7 h-7 rounded th-text-sec hover:th-text hover:bg-blue-500/10 flex items-center justify-center font-bold text-sm transition" title="Zoom Out">−</button>
+            <span id="minZoomBadge" class="px-2 text-xs font-mono-code font-semibold th-text min-w-[46px] text-center">100%</span>
+            <button id="btnMinZoomIn" class="w-7 h-7 rounded th-text-sec hover:th-text hover:bg-blue-500/10 flex items-center justify-center font-bold text-sm transition" title="Zoom In">+</button>
+            <div class="w-px h-4 bg-gray-500/30 mx-0.5"></div>
+            <button id="btnMinRecenter" class="px-2 h-7 rounded text-xs font-semibold text-blue-500 hover:bg-blue-500/10 flex items-center gap-1 transition" title="Recenter & Fit Schematic">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+              Recenter
+            </button>
+          </div>
+
+          <!-- Subtle Bottom-Right Author Credit -->
+          <div class="absolute bottom-3 right-3 z-30 pointer-events-none select-none">
+            <span class="px-2 py-1 rounded th-panel/90 border th-border text-[11px] th-text-muted">
+              Created by <a href="https://github.com/Mohaimen00" target="_blank" rel="noopener noreferrer" class="pointer-events-auto font-semibold text-blue-500 hover:underline">Mohaimen0</a>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== RIGHT PANEL (40%): ANALYSIS DASHBOARD ==================== -->
+    <section class="w-full lg:w-[40%] flex flex-col th-panel lg:h-[calc(100vh-49px)] overflow-hidden">
+
+      <!-- Simulation Paused Banner -->
+      <div id="simPausedBanner" class="hidden bg-amber-500/10 border-b border-amber-500/30 px-4 py-1.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-amber-500 font-medium">
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Simulation Paused — Toggle ON to analyze
+        </div>
+        <button id="btnResumeSimQuick" class="px-2.5 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-[11px] transition">Turn ON</button>
+      </div>
+
+      <!-- Right Panel Tabs -->
+      <div class="border-b th-border px-4 pt-2 th-app flex items-center gap-1">
+        <button data-rtab="truth" class="rtab-btn px-3 py-1.5 text-xs font-semibold rounded-t-md border-b-2 border-blue-500 text-blue-500 th-panel transition">
+          Truth Table & Equations
+        </button>
+        <button data-rtab="kmap" class="rtab-btn px-3 py-1.5 text-xs font-semibold rounded-t-md border-b-2 border-transparent th-text-sec hover:th-text transition">
+          Karnaugh Map
+        </button>
+        <button data-rtab="vhdl" class="rtab-btn px-3 py-1.5 text-xs font-semibold rounded-t-md border-b-2 border-transparent th-text-sec hover:th-text transition">
+          VHDL & Testbench
+        </button>
+      </div>
+
+      <!-- Global Output Selector Bar -->
+      <div id="rightOutputSelectorWrap" class="th-elevated border-b th-border px-4 py-1.5 flex items-center gap-2 overflow-x-auto">
+        <span class="text-[10px] font-bold uppercase tracking-wider th-text-muted shrink-0">Output:</span>
+        <div id="rightOutputSelector" class="flex items-center gap-1"></div>
+      </div>
+
+      <!-- TAB 1: TRUTH TABLE & BOOLEAN EQUATIONS -->
+      <div id="rtab-truth" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div id="equationsContainer" class="space-y-2.5"></div>
+
+        <div class="border th-border rounded-lg overflow-hidden th-canvas">
+          <div class="th-elevated px-3.5 py-2 border-b th-border flex items-center justify-between">
+            <span class="text-xs font-bold th-text">Interactive Truth Table</span>
+            <span class="text-[11px] th-text-muted">Click any row to simulate</span>
+          </div>
+          <div id="truthTableContainer" class="overflow-x-auto max-h-[380px] overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: KARNAUGH MAP -->
+      <div id="rtab-kmap" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+        <div id="kmapContainer" class="space-y-4"></div>
+      </div>
+
+      <!-- TAB 3: VHDL DESIGN & TESTBENCH -->
+      <div id="rtab-vhdl" class="hidden flex-1 flex flex-col overflow-hidden p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex th-app p-0.5 rounded-md border th-border">
+            <button id="btnVhdlDesign" class="px-2.5 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition">design.vhd</button>
+            <button id="btnVhdlTb" class="px-2.5 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition">testbench.vhd</button>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="btnCopyVhdl" class="px-2.5 py-1 text-xs font-semibold th-text th-elevated border th-border-strong hover:border-blue-500 rounded-md transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              Copy
+            </button>
+            <button id="btnDownloadVhdl" class="px-2.5 py-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-md transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              .vhd
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-1 th-code border th-border rounded-lg overflow-auto p-3.5">
+          <pre id="vhdlCodeDisplay" class="font-mono-code text-xs leading-relaxed th-text whitespace-pre"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT ENGINE ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. DOM REFERENCES & APPLICATION STATE
+      // =========================================================================
+      const canvasViewport = document.getElementById('canvasViewport');
+      const canvasWorld = document.getElementById('canvasWorld');
+      const wiresGroup = document.getElementById('wiresGroup');
+      const previewWire = document.getElementById('previewWire');
+      const nodesLayer = document.getElementById('nodesLayer');
+      const minViewport = document.getElementById('minViewport');
+      const minWorld = document.getElementById('minWorld');
+      const minCircuitSvgContainer = document.getElementById('minCircuitSvgContainer');
+      const btnUndo = document.getElementById('btnUndo');
+      const toastContainer = document.getElementById('toastContainer');
+      const zoomBadge = document.getElementById('zoomBadge');
+      const minZoomBadge = document.getElementById('minZoomBadge');
+      const ioCounterBadge = document.getElementById('ioCounterBadge');
+
+      const GRID_SIZE = 20;
+      const SEG_LABELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+      const NODE_DIMS = {
+        INPUT:    { w: 96,  h: 48, inPins: 0, hasOut: true },
+        OUTPUT:   { w: 100, h: 48, inPins: 1, hasOut: false },
+        SEVENSEG: { w: 124, h: 176, inPins: 7, hasOut: false },
+        NOT:      { w: 84,  h: 52, inPins: 1, hasOut: true },
+        AND:      { w: 92,  h: 56, inPins: 2, hasOut: true },
+        OR:       { w: 92,  h: 56, inPins: 2, hasOut: true },
+        NAND:     { w: 96,  h: 56, inPins: 2, hasOut: true },
+        NOR:      { w: 96,  h: 56, inPins: 2, hasOut: true },
+        XOR:      { w: 96,  h: 56, inPins: 2, hasOut: true },
+        XNOR:     { w: 100, h: 56, inPins: 2, hasOut: true }
+      };
+
+      const GROUP_COLORS = [
+        { stroke: '#3b82f6', bg: 'rgba(59, 130, 246, 0.16)', text: '#60a5fa' },
+        { stroke: '#10b981', bg: 'rgba(16, 185, 129, 0.16)', text: '#34d399' },
+        { stroke: '#f59e0b', bg: 'rgba(245, 158, 11, 0.16)', text: '#fbbf24' },
+        { stroke: '#ef4444', bg: 'rgba(239, 68, 68, 0.16)',  text: '#f87171' },
+        { stroke: '#06b6d4', bg: 'rgba(6, 182, 212, 0.16)',  text: '#22d3ee' },
+        { stroke: '#a855f7', bg: 'rgba(168, 85, 247, 0.16)', text: '#c084fc' }
+      ];
+
+      const state = {
+        nodes: [],
+        wires: [],
+        nextId: 1,
+        simEnabled: true,
+        selectedNodeIds: new Set(),
+        selectedWireId: null,
+        wiringStart: null,
+        draggingNodes: null,
+        panning: null,
+        minPanning: null,
+        view: { x: 40, y: 40, scale: 1 },
+        minView: { x: 20, y: 20, scale: 1 },
+        activeWorkspace: 'drawn',
+        activeRightTab: 'truth',
+        vhdlTab: 'design',
+        designVhdlString: '',
+        tbVhdlString: '',
+        selectedOutputKey: 'ALL',
+        useTwoInputGates: false,
+        analysis: null,
+        undoStack: [],
+        theme: 'dark'
+      };
+
+      // =========================================================================
+      // 2. UTILITIES, TOASTS & THEME TOGGLE
+      // =========================================================================
+      function snap(val) {
+        return Math.round(val / GRID_SIZE) * GRID_SIZE;
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function sanitizeVhdlId(raw, fallback) {
+        let s = String(raw || '').replace(/[^a-zA-Z0-9_]/g, '_').replace(/^_+/, '').replace(/_+/g, '_').replace(/_+$/, '');
+        if (!s || /^[0-9]/.test(s)) s = `${fallback}_${s}`.replace(/_+$/, '');
+        const reserved = new Set(['and', 'or', 'not', 'nand', 'nor', 'xor', 'xnor', 'in', 'out', 'port', 'entity', 'signal', 'begin', 'end', 'is', 'of', 'for', 'loop', 'wait', 'process', 'variable']);
+        if (reserved.has(s.toLowerCase())) s += '_sig';
+        return s;
+      }
+
+      function showToast(msg, type = 'info') {
+        const colors = {
+          info: 'border-blue-500/40 text-blue-300 bg-neutral-900/95',
+          success: 'border-emerald-500/40 text-emerald-300 bg-neutral-900/95',
+          warning: 'border-amber-500/40 text-amber-300 bg-neutral-900/95',
+          error: 'border-rose-500/40 text-rose-300 bg-neutral-900/95'
+        };
+        const el = document.createElement('div');
+        el.className = `toast-anim pointer-events-auto px-3 py-1.5 rounded-md border text-xs font-semibold shadow-lg ${colors[type] || colors.info}`;
+        el.textContent = msg;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2200);
+      }
+
+      function toggleTheme() {
+        const htmlEl = document.documentElement;
+        const iconSun = document.getElementById('iconSun');
+        const iconMoon = document.getElementById('iconMoon');
+        if (state.theme === 'dark') {
+          state.theme = 'light';
+          htmlEl.classList.remove('dark');
+          htmlEl.classList.add('light');
+          iconSun.classList.add('hidden');
+          iconMoon.classList.remove('hidden');
+        } else {
+          state.theme = 'dark';
+          htmlEl.classList.remove('light');
+          htmlEl.classList.add('dark');
+          iconSun.classList.remove('hidden');
+          iconMoon.classList.add('hidden');
+        }
+        renderCanvas();
+        if (state.simEnabled) renderMinimizedCircuit();
+      }
+
+      // =========================================================================
+      // 3. UNDO STACK
+      // =========================================================================
+      function createSnapshot() {
+        return {
+          nodes: state.nodes.map(n => ({ ...n })),
+          wires: state.wires.map(w => ({ ...w })),
+          nextId: state.nextId
+        };
+      }
+
+      function updateUndoButton() {
+        btnUndo.disabled = state.undoStack.length === 0;
+      }
+
+      function pushUndo(customSnapshot = null) {
+        state.undoStack.push(customSnapshot || createSnapshot());
+        if (state.undoStack.length > 50) state.undoStack.shift();
+        updateUndoButton();
+      }
+
+      function performUndo() {
+        if (state.undoStack.length === 0) return;
+        const snapState = state.undoStack.pop();
+        state.nodes = snapState.nodes;
+        state.wires = snapState.wires;
+        state.nextId = snapState.nextId;
+        state.selectedNodeIds.clear();
+        state.selectedWireId = null;
+        cancelWiring();
+        updateUndoButton();
+        onCircuitChanged();
+        showToast('Undone last action', 'info');
+      }
+
+      // =========================================================================
+      // 4. VIEWPORT PAN, ZOOM & RECENTER (DRAWN & MINIMIZED)
+      // =========================================================================
+      function applyViewportTransform() {
+        const { x, y, scale } = state.view;
+        canvasWorld.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+        const gSize = GRID_SIZE * scale;
+        canvasViewport.style.backgroundSize = `${gSize}px ${gSize}px`;
+        canvasViewport.style.backgroundPosition = `${x}px ${y}px`;
+        zoomBadge.textContent = `${Math.round(scale * 100)}%`;
+      }
+
+      function applyMinViewportTransform() {
+        const { x, y, scale } = state.minView;
+        minWorld.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+        const gSize = GRID_SIZE * scale;
+        minViewport.style.backgroundSize = `${gSize}px ${gSize}px`;
+        minViewport.style.backgroundPosition = `${x}px ${y}px`;
+        minZoomBadge.textContent = `${Math.round(scale * 100)}%`;
+      }
+
+      function screenToWorld(clientX, clientY) {
+        const rect = canvasViewport.getBoundingClientRect();
+        return {
+          x: (clientX - rect.left - state.view.x) / state.view.scale,
+          y: (clientY - rect.top - state.view.y) / state.view.scale
+        };
+      }
+
+      function zoomViewport(viewportEl, viewObj, applyFn, factor, clientX, clientY) {
+        const rect = viewportEl.getBoundingClientRect();
+        const mx = clientX - rect.left;
+        const my = clientY - rect.top;
+        const oldScale = viewObj.scale;
+        const newScale = Math.min(2.2, Math.max(0.35, oldScale * factor));
+        viewObj.x = mx - (mx - viewObj.x) * (newScale / oldScale);
+        viewObj.y = my - (my - viewObj.y) * (newScale / oldScale);
+        viewObj.scale = newScale;
+        applyFn();
+      }
+
+      function recenterViewport() {
+        const rect = canvasViewport.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        if (state.nodes.length === 0) {
+          state.view = { x: 40, y: 40, scale: 1 };
+          applyViewportTransform();
+          return;
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const n of state.nodes) {
+          const d = NODE_DIMS[n.type];
+          minX = Math.min(minX, n.x);
+          minY = Math.min(minY, n.y);
+          maxX = Math.max(maxX, n.x + d.w);
+          maxY = Math.max(maxY, n.y + d.h);
+        }
+        const pad = 64;
+        const bw = Math.max(100, maxX - minX);
+        const bh = Math.max(100, maxY - minY);
+        const scale = Math.min(1.15, Math.max(0.45, Math.min((rect.width - pad * 2) / bw, (rect.height - pad * 2) / bh)));
+        state.view.scale = scale;
+        state.view.x = (rect.width - bw * scale) / 2 - minX * scale;
+        state.view.y = (rect.height - bh * scale) / 2 - minY * scale;
+        applyViewportTransform();
+      }
+
+      function recenterMinViewport() {
+        const rect = minViewport.getBoundingClientRect();
+        const svg = minCircuitSvgContainer.querySelector('svg');
+        if (!rect.width || !rect.height || !svg) {
+          state.minView = { x: 20, y: 20, scale: 1 };
+          applyMinViewportTransform();
+          return;
+        }
+        const sw = parseFloat(svg.getAttribute('width')) || 500;
+        const sh = parseFloat(svg.getAttribute('height')) || 300;
+        const pad = 48;
+        const scale = Math.min(1.1, Math.max(0.4, Math.min((rect.width - pad * 2) / (sw + 48), (rect.height - pad * 2) / (sh + 48))));
+        state.minView.scale = scale;
+        state.minView.x = (rect.width - (sw + 48) * scale) / 2;
+        state.minView.y = (rect.height - (sh + 48) * scale) / 2;
+        applyMinViewportTransform();
+      }
+
+      // =========================================================================
+      // 5. PIN GEOMETRY, DAG CYCLE CHECK & NODE/WIRE CRUD
+      // =========================================================================
+      function getPinPosition(node, isOutput, pinIdx) {
+        const d = NODE_DIMS[node.type];
+        if (isOutput) {
+          return { x: node.x + d.w, y: node.y + d.h / 2 };
+        }
+        if (node.type === 'SEVENSEG') {
+          const topOffset = 30;
+          const step = (d.h - 46) / 6;
+          return { x: node.x, y: node.y + topOffset + pinIdx * step };
+        }
+        if (d.inPins === 1) {
+          return { x: node.x, y: node.y + d.h / 2 };
+        }
+        const spacing = d.h / (d.inPins + 1);
+        return { x: node.x, y: node.y + spacing * (pinIdx + 1) };
+      }
+
+      function makeBezier(x1, y1, x2, y2) {
+        const dx = Math.max(40, Math.abs(x2 - x1) * 0.55);
+        return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+      }
+
+      function wouldCreateCycle(fromId, toId) {
+        if (fromId === toId) return true;
+        const visited = new Set();
+        const stack = [toId];
+        while (stack.length) {
+          const curr = stack.pop();
+          if (curr === fromId) return true;
+          if (visited.has(curr)) continue;
+          visited.add(curr);
+          for (const w of state.wires) {
+            if (w.fromId === curr) stack.push(w.toId);
+          }
+        }
+        return false;
+      }
+
+      function addNode(type, x, y, customLabel = null, initVal = 0, recordUndo = false) {
+        if (type === 'INPUT') {
+          const inputCount = state.nodes.filter(n => n.type === 'INPUT').length;
+          if (inputCount >= 4) {
+            showToast('Guardrail: Maximum of 4 inputs supported for K-Map analysis.', 'warning');
+            return null;
+          }
+        }
+        if (recordUndo) pushUndo();
+
+        let label = customLabel;
+        if (!label) {
+          if (type === 'INPUT') {
+            const used = new Set(state.nodes.filter(n => n.type === 'INPUT').map(n => n.label));
+            const defaults = ['A', 'B', 'C', 'D'];
+            label = defaults.find(l => !used.has(l)) || `IN${state.nextId}`;
+          } else if (type === 'OUTPUT') {
+            const outCount = state.nodes.filter(n => n.type === 'OUTPUT').length;
+            label = outCount === 0 ? 'F' : `F${outCount + 1}`;
+          } else if (type === 'SEVENSEG') {
+            const segCount = state.nodes.filter(n => n.type === 'SEVENSEG').length;
+            label = segCount === 0 ? 'DISP' : `DISP${segCount + 1}`;
+          } else {
+            label = type;
+          }
+        }
+
+        const node = {
+          id: state.nextId++,
+          type,
+          x: snap(x),
+          y: snap(y),
+          label,
+          value: initVal ? 1 : 0
+        };
+        state.nodes.push(node);
+        return node;
+      }
+
+      function addWire(fromId, toId, toPin, silent = false, recordUndo = false) {
+        if (wouldCreateCycle(fromId, toId)) {
+          if (!silent) showToast('Feedback loop blocked (combinational DAG required).', 'error');
+          return false;
+        }
+        const exists = state.wires.find(w => w.fromId === fromId && w.toId === toId && w.toPin === toPin);
+        if (exists) return false;
+
+        if (recordUndo) pushUndo();
+        // Replace any existing wire connected to the same target input pin
+        state.wires = state.wires.filter(w => !(w.toId === toId && w.toPin === toPin));
+        state.wires.push({ id: state.nextId++, fromId, toId, toPin });
+        return true;
+      }
+
+      function deleteNodes(ids) {
+        if (!ids || ids.length === 0) return;
+        pushUndo();
+        const idSet = new Set(ids);
+        state.nodes = state.nodes.filter(n => !idSet.has(n.id));
+        state.wires = state.wires.filter(w => !idSet.has(w.fromId) && !idSet.has(w.toId));
+        ids.forEach(id => state.selectedNodeIds.delete(id));
+        cancelWiring();
+        onCircuitChanged();
+      }
+
+      function deleteWire(wireId) {
+        pushUndo();
+        state.wires = state.wires.filter(w => w.id !== wireId);
+        if (state.selectedWireId === wireId) state.selectedWireId = null;
+        onCircuitChanged();
+      }
+
+      function syncSelectionClasses() {
+        nodesLayer.querySelectorAll('.gate-node').forEach(el => {
+          const id = parseInt(el.dataset.nodeId, 10);
+          el.classList.toggle('selected', state.selectedNodeIds.has(id));
+        });
+        wiresGroup.querySelectorAll('.wire-group').forEach(el => {
+          const id = parseInt(el.dataset.wireId, 10);
+          el.classList.toggle('wire-selected', state.selectedWireId === id);
+        });
+      }
+
+      function startInlineRename(nodeId, labelEl) {
+        const node = state.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = node.label;
+        input.maxLength = 12;
+        input.className = 'w-16 px-1.5 py-0.5 text-xs font-mono-code font-bold rounded bg-neutral-900 text-white border border-blue-500 focus:outline-none';
+        labelEl.replaceWith(input);
+        input.focus();
+        input.select();
+
+        let committed = false;
+        const commit = (save) => {
+          if (committed) return;
+          committed = true;
+          if (save) {
+            const val = input.value.trim();
+            if (val && val !== node.label) {
+              pushUndo();
+              node.label = val;
+              onCircuitChanged();
+              showToast(`Renamed to "${val}"`, 'success');
+              return;
+            }
+          }
+          renderCanvas();
+        };
+
+        input.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') commit(true);
+          else if (e.key === 'Escape') commit(false);
+        });
+        input.addEventListener('blur', () => commit(true));
+      }
+
+      // =========================================================================
+      // 6. CIRCUIT EVALUATOR (TOPOLOGICAL DAG EVALUATION)
+      // =========================================================================
+      function evaluateGate(type, ins) {
+        const a = ins[0] || 0;
+        const b = ins[1] || 0;
+        switch (type) {
+          case 'NOT':  return a ? 0 : 1;
+          case 'AND':  return (a & b) ? 1 : 0;
+          case 'OR':   return (a | b) ? 1 : 0;
+          case 'NAND': return (a & b) ? 0 : 1;
+          case 'NOR':  return (a | b) ? 0 : 1;
+          case 'XOR':  return (a ^ b) ? 1 : 0;
+          case 'XNOR': return (a ^ b) ? 0 : 1;
+          default:     return 0;
+        }
+      }
+
+      function evaluateCircuit(inputOverrides = null) {
+        const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
+        const inWires = new Map();
+        for (const w of state.wires) {
+          if (!inWires.has(w.toId)) inWires.set(w.toId, new Map());
+          inWires.get(w.toId).set(w.toPin, w.fromId);
+        }
+
+        const values = new Map();
+        const visiting = new Set();
+
+        function evalNode(id) {
+          if (values.has(id)) return values.get(id);
+          if (visiting.has(id)) return 0;
+          const node = nodeMap.get(id);
+          if (!node) return 0;
+
+          if (node.type === 'INPUT') {
+            const v = (inputOverrides && inputOverrides.has(id)) ? inputOverrides.get(id) : (node.value ? 1 : 0);
+            values.set(id, v);
+            return v;
+          }
+
+          visiting.add(id);
+          const d = NODE_DIMS[node.type];
+          const pinMap = inWires.get(id) || new Map();
+
+          if (node.type === 'SEVENSEG') {
+            const segs = [];
+            for (let i = 0; i < 7; i++) {
+              const srcId = pinMap.get(i);
+              segs.push(srcId !== undefined ? evalNode(srcId) : 0);
+            }
+            visiting.delete(id);
+            values.set(id, segs);
+            return segs;
+          }
+
+          if (node.type === 'OUTPUT') {
+            const srcId = pinMap.get(0);
+            const v = srcId !== undefined ? evalNode(srcId) : 0;
+            visiting.delete(id);
+            values.set(id, v);
+            return v;
+          }
+
+          const ins = [];
+          for (let i = 0; i < d.inPins; i++) {
+            const srcId = pinMap.get(i);
+            ins.push(srcId !== undefined ? evalNode(srcId) : 0);
+          }
+          const out = evaluateGate(node.type, ins);
+          visiting.delete(id);
+          values.set(id, out);
+          return out;
+        }
+
+        for (const n of state.nodes) evalNode(n.id);
+        return values;
+      }
+
+      // =========================================================================
+      // 7. CANVAS RENDERER (NODES, 7-SEGMENT DISPLAY, GATES & BEZIER WIRES)
+      // =========================================================================
+      function gateSvgMarkup(type, w, h) {
+        const stroke = 'var(--gate-stroke)';
+        const fill = 'var(--gate-fill)';
+        const textFill = 'var(--gate-text)';
+        let shape = '';
+        if (type === 'NOT') {
+          shape = `<polygon points="14,10 56,26 14,42" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+                   <circle cx="62" cy="26" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+        } else if (type === 'AND' || type === 'NAND') {
+          shape = `<path d="M 14 8 L 42 8 A 20 20 0 0 1 42 48 L 14 48 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+          if (type === 'NAND') shape += `<circle cx="68" cy="28" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+        } else if (type === 'OR' || type === 'NOR') {
+          shape = `<path d="M 12 8 Q 26 28 12 48 L 36 48 Q 56 48 66 28 Q 56 8 36 8 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+          if (type === 'NOR') shape += `<circle cx="72" cy="28" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+        } else if (type === 'XOR' || type === 'XNOR') {
+          shape = `<path d="M 8 8 Q 22 28 8 48" fill="none" stroke="${stroke}" stroke-width="2"/>
+                   <path d="M 16 8 Q 30 28 16 48 L 40 48 Q 58 48 68 28 Q 58 8 40 8 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+          if (type === 'XNOR') shape += `<circle cx="74" cy="28" r="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+        }
+        return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="pointer-events-none block">
+          ${shape}
+          <text x="${w / 2 - 4}" y="${h / 2 + 4}" text-anchor="middle" fill="${textFill}" font-size="10" font-weight="700" font-family="JetBrains Mono, monospace">${type}</text>
+        </svg>`;
+      }
+
+      function sevenSegSvg(segs, simOn) {
+        const on = '#f43f5e';
+        const off = 'var(--seg-off)';
+        const c = (idx) => (simOn && segs[idx]) ? on : off;
+        const glow = (idx) => (simOn && segs[idx]) ? 'filter="drop-shadow(0 0 5px #f43f5e)"' : '';
+        return `<svg width="68" height="114" viewBox="0 0 68 114" class="pointer-events-none">
+          <polygon points="14,8 54,8 48,15 20,15" fill="${c(0)}" ${glow(0)}/>
+          <polygon points="56,11 56,52 49,47 49,17" fill="${c(1)}" ${glow(1)}/>
+          <polygon points="56,58 56,99 49,93 49,63" fill="${c(2)}" ${glow(2)}/>
+          <polygon points="14,102 54,102 48,95 20,95" fill="${c(3)}" ${glow(3)}/>
+          <polygon points="12,58 12,99 19,93 19,63" fill="${c(4)}" ${glow(4)}/>
+          <polygon points="12,11 12,52 19,47 19,17" fill="${c(5)}" ${glow(5)}/>
+          <polygon points="15,55 21,50 47,50 53,55 47,60 21,60" fill="${c(6)}" ${glow(6)}/>
+        </svg>`;
+      }
+
+      function renderCanvas() {
+        const evalVals = state.simEnabled ? evaluateCircuit() : new Map();
+
+        // Update IO counter badge
+        const inCount = state.nodes.filter(n => n.type === 'INPUT').length;
+        const outCount = state.nodes.filter(n => n.type === 'OUTPUT').length + state.nodes.filter(n => n.type === 'SEVENSEG').length * 7;
+        ioCounterBadge.textContent = `IN: ${inCount}/4 • OUT: ${outCount}`;
+
+        // Render Wires
+        wiresGroup.innerHTML = '';
+        for (const w of state.wires) {
+          const fromNode = state.nodes.find(n => n.id === w.fromId);
+          const toNode = state.nodes.find(n => n.id === w.toId);
+          if (!fromNode || !toNode) continue;
+          const p1 = getPinPosition(fromNode, true, 0);
+          const p2 = getPinPosition(toNode, false, w.toPin);
+          const d = makeBezier(p1.x, p1.y, p2.x, p2.y);
+          const val = state.simEnabled ? (evalVals.get(w.fromId) || 0) : 0;
+          const strokeColor = !state.simEnabled ? '#64748b' : (val ? '#10b981' : '#64748b');
+          const strokeWidth = (state.simEnabled && val) ? 3 : 2.2;
+          const isSel = state.selectedWireId === w.id;
+
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('class', `wire-group ${isSel ? 'wire-selected' : ''}`);
+          g.dataset.wireId = w.id;
+          g.innerHTML = `<path class="wire-hit" d="${d}"/><path class="wire-visible" d="${d}" fill="none" stroke="${strokeColor}" stroke-width="${strokeWidth}" stroke-linecap="round"/>`;
+          wiresGroup.appendChild(g);
+        }
+
+        // Render Nodes
+        nodesLayer.innerHTML = '';
+        const ws = state.wiringStart;
+
+        for (const node of state.nodes) {
+          const d = NODE_DIMS[node.type];
+          const isSel = state.selectedNodeIds.has(node.id);
+          const val = state.simEnabled ? evalVals.get(node.id) : 0;
+
+          const el = document.createElement('div');
+          el.className = `gate-node absolute rounded-lg border shadow-sm flex items-center justify-center ${isSel ? 'selected' : ''}`;
+          el.style.left = `${node.x}px`;
+          el.style.top = `${node.y}px`;
+          el.style.width = `${d.w}px`;
+          el.style.height = `${d.h}px`;
+          el.dataset.nodeId = node.id;
+
+          // Delete corner button
+          let innerHtml = `<button data-del-node="${node.id}" title="Delete" class="absolute -top-2 -right-2 w-4.5 h-4.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center opacity-0 hover:opacity-100 group-hover:opacity-100 transition shadow z-30">&times;</button>`;
+          el.classList.add('group');
+
+          if (node.type === 'INPUT') {
+            const isHigh = node.value === 1;
+            innerHtml += `
+              <div class="flex items-center gap-2 px-2.5 w-full justify-between">
+                <span data-rename-node="${node.id}" title="Double-click to rename" class="font-mono-code text-xs font-bold th-text truncate max-w-[44px] cursor-text">${escapeHtml(node.label)}</span>
+                <button data-toggle-input="${node.id}" class="w-7 h-6 rounded font-mono-code text-xs font-bold border transition ${isHigh ? 'bg-emerald-600 text-white border-emerald-500' : 'th-app th-text-sec th-border-strong hover:border-blue-500'}">${isHigh ? '1' : '0'}</button>
+              </div>`;
+          } else if (node.type === 'OUTPUT') {
+            const isHigh = state.simEnabled && val === 1;
+            innerHtml += `
+              <div class="flex items-center gap-2 px-2.5 w-full justify-between">
+                <span class="w-6 h-6 rounded-full border-2 transition flex items-center justify-center text-[10px] font-mono-code font-bold ${isHigh ? 'bg-amber-400 border-amber-300 text-gray-950' : 'th-app th-border-strong th-text-muted'}">${state.simEnabled ? (isHigh ? '1' : '0') : '–'}</span>
+                <span data-rename-node="${node.id}" title="Double-click to rename" class="font-mono-code text-xs font-bold th-text truncate max-w-[52px] cursor-text">${escapeHtml(node.label)}</span>
+              </div>`;
+          } else if (node.type === 'SEVENSEG') {
+            const segs = Array.isArray(val) ? val : [0, 0, 0, 0, 0, 0, 0];
+            innerHtml += `
+              <div class="flex flex-col items-center justify-between h-full w-full py-2 pl-4 pr-2">
+                <span data-rename-node="${node.id}" title="Double-click to rename" class="font-mono-code text-[11px] font-bold th-text cursor-text">${escapeHtml(node.label)}</span>
+                ${sevenSegSvg(segs, state.simEnabled)}
+              </div>`;
+          } else {
+            innerHtml += gateSvgMarkup(node.type, d.w, d.h);
+          }
+
+          // Input Pins
+          for (let i = 0; i < d.inPins; i++) {
+            const pos = getPinPosition(node, false, i);
+            const relY = pos.y - node.y;
+            const isSource = ws && !ws.isOutput && ws.nodeId === node.id && ws.pinIdx === i;
+            const isCompat = ws && ws.isOutput && !wouldCreateCycle(ws.nodeId, node.id);
+            innerHtml += `<div data-pin-in="${node.id}" data-pin-idx="${i}" style="left:-6px; top:${relY - 6}px;" class="pin-dot absolute w-3 h-3 rounded-full border-2 border-slate-300 bg-slate-600 z-30 ${isSource ? 'pin-active-source' : ''} ${isCompat ? 'pin-compatible' : ''}" title="${node.type === 'SEVENSEG' ? `Segment ${SEG_LABELS[i]}` : `Input ${i + 1}`}"></div>`;
+            if (node.type === 'SEVENSEG') {
+              innerHtml += `<span style="left:8px; top:${relY - 7}px;" class="absolute text-[9px] font-mono-code font-bold th-text-muted pointer-events-none">${SEG_LABELS[i]}</span>`;
+            }
+          }
+
+          // Output Pin
+          if (d.hasOut) {
+            const pos = getPinPosition(node, true, 0);
+            const relY = pos.y - node.y;
+            const isSource = ws && ws.isOutput && ws.nodeId === node.id;
+            const isCompat = ws && !ws.isOutput && !wouldCreateCycle(node.id, ws.nodeId);
+            const isHigh = state.simEnabled && val === 1;
+            innerHtml += `<div data-pin-out="${node.id}" style="right:-6px; top:${relY - 6}px;" class="pin-dot absolute w-3 h-3 rounded-full border-2 ${isHigh ? 'border-emerald-200 bg-emerald-400' : 'border-slate-300 bg-slate-500'} z-30 ${isSource ? 'pin-active-source' : ''} ${isCompat ? 'pin-compatible' : ''}" title="Output"></div>`;
+          }
+
+          el.innerHTML = innerHtml;
+          nodesLayer.appendChild(el);
+        }
+      }
+
+      // =========================================================================
+      // 8. QUINE-MCCLUSKEY EXACT BOOLEAN MINIMIZER (1 TO 4 VARIABLES)
+      // =========================================================================
+      function countOnes(str) {
+        let c = 0;
+        for (const ch of str) if (ch === '1') c++;
+        return c;
+      }
+
+      function combinePatterns(a, b) {
+        let diff = 0, idx = -1;
+        for (let i = 0; i < a.length; i++) {
+          if (a[i] !== b[i]) {
+            diff++;
+            idx = i;
+            if (diff > 1) return null;
+          }
+        }
+        if (diff !== 1) return null;
+        return a.slice(0, idx) + '-' + a.slice(idx + 1);
+      }
+
+      function patternCovers(pattern, minterm, nVars) {
+        const bin = minterm.toString(2).padStart(nVars, '0');
+        for (let i = 0; i < nVars; i++) {
+          if (pattern[i] !== '-' && pattern[i] !== bin[i]) return false;
+        }
+        return true;
+      }
+
+      function minimizeSOP(minterms, varNames) {
+        const nVars = varNames.length;
+        const total = 1 << nVars;
+        if (nVars === 0 || minterms.length === 0) {
+          return { isConst: true, constVal: 0, terms: [], expr: '0' };
+        }
+        if (minterms.length === total) {
+          return { isConst: true, constVal: 1, terms: [], expr: '1' };
+        }
+
+        // Step 1: Find all Prime Implicants
+        let groups = new Map();
+        for (const m of minterms) {
+          const bin = m.toString(2).padStart(nVars, '0');
+          const ones = countOnes(bin);
+          if (!groups.has(ones)) groups.set(ones, new Map());
+          groups.get(ones).set(bin, { pattern: bin, minterms: new Set([m]), used: false });
+        }
+
+        const primeImplicants = new Map();
+        while (groups.size > 0) {
+          const nextGroups = new Map();
+          const keys = Array.from(groups.keys()).sort((a, b) => a - b);
+
+          for (let i = 0; i < keys.length - 1; i++) {
+            const g1 = groups.get(keys[i]);
+            const g2 = groups.get(keys[i + 1]);
+            if (keys[i + 1] !== keys[i] + 1) continue;
+            for (const item1 of g1.values()) {
+              for (const item2 of g2.values()) {
+                const comb = combinePatterns(item1.pattern, item2.pattern);
+                if (comb !== null) {
+                  item1.used = true;
+                  item2.used = true;
+                  const ones = countOnes(comb);
+                  if (!nextGroups.has(ones)) nextGroups.set(ones, new Map());
+                  if (!nextGroups.get(ones).has(comb)) {
+                    nextGroups.get(ones).set(comb, {
+                      pattern: comb,
+                      minterms: new Set([...item1.minterms, ...item2.minterms]),
+                      used: false
+                    });
+                  }
+                }
+              }
+            }
+          }
+
+          for (const g of groups.values()) {
+            for (const item of g.values()) {
+              if (!item.used && !primeImplicants.has(item.pattern)) {
+                primeImplicants.set(item.pattern, item);
+              }
+            }
+          }
+          groups = nextGroups;
+        }
+
+        const piList = Array.from(primeImplicants.values());
+        const uncovered = new Set(minterms);
+        const chosen = [];
+
+        // Step 2: Essential Prime Implicants
+        let changed = true;
+        while (changed) {
+          changed = false;
+          for (const m of Array.from(uncovered)) {
+            const covering = piList.filter(pi => pi.minterms.has(m));
+            if (covering.length === 1) {
+              const epi = covering[0];
+              if (!chosen.includes(epi)) {
+                chosen.push(epi);
+                epi.minterms.forEach(cm => uncovered.delete(cm));
+                changed = true;
+              }
+            }
+          }
+        }
+
+        // Step 3: Greedy exact cover for remaining cyclic minterms (up to 4 vars is tiny)
+        while (uncovered.size > 0) {
+          let best = null;
+          let bestScore = -1;
+          for (const pi of piList) {
+            if (chosen.includes(pi)) continue;
+            let cov = 0;
+            pi.minterms.forEach(m => { if (uncovered.has(m)) cov++; });
+            const literals = pi.pattern.replace(/-/g, '').length;
+            const score = cov * 100 - literals;
+            if (cov > 0 && score > bestScore) {
+              bestScore = score;
+              best = pi;
+            }
+          }
+          if (!best) break;
+          chosen.push(best);
+          best.minterms.forEach(m => uncovered.delete(m));
+        }
+
+        // Format Boolean Expression
+        const terms = chosen.map((pi, idx) => {
+          const lits = [];
+          for (let i = 0; i < nVars; i++) {
+            if (pi.pattern[i] === '1') lits.push(varNames[i]);
+            else if (pi.pattern[i] === '0') lits.push(`${varNames[i]}'`);
+          }
+          return {
+            pattern: pi.pattern,
+            minterms: Array.from(pi.minterms).sort((a, b) => a - b),
+            text: lits.length > 0 ? lits.join('·') : '1',
+            color: GROUP_COLORS[idx % GROUP_COLORS.length]
+          };
+        });
+
+        return {
+          isConst: false,
+          constVal: null,
+          terms,
+          expr: terms.map(t => t.text).join(' + ')
+        };
+      }
+
+      // =========================================================================
+      // 9. FULL CIRCUIT ANALYSIS ENGINE
+      // =========================================================================
+      function runAnalysis() {
+        const inputNodes = state.nodes
+          .filter(n => n.type === 'INPUT')
+          .sort((a, b) => a.y - b.y || a.x - b.x);
+        const varNames = inputNodes.map(n => n.label);
+        const nVars = inputNodes.length;
+
+        // Collect all logical outputs (OUTPUT LEDs + 7-Segment pins a-g)
+        const outputs = [];
+        const usedVhdlOut = new Set();
+        const makeUniqueVhdl = (raw, fb) => {
+          let id = sanitizeVhdlId(raw, fb);
+          let suffix = 1;
+          while (usedVhdlOut.has(id)) { id = `${sanitizeVhdlId(raw, fb)}_${suffix++}`; }
+          usedVhdlOut.add(id);
+          return id;
+        };
+
+        const outNodes = state.nodes
+          .filter(n => n.type === 'OUTPUT' || n.type === 'SEVENSEG')
+          .sort((a, b) => a.y - b.y || a.x - b.x);
+
+        const segCount = outNodes.filter(n => n.type === 'SEVENSEG').length;
+        for (const n of outNodes) {
+          if (n.type === 'OUTPUT') {
+            outputs.push({
+              key: `out_${n.id}`,
+              nodeId: n.id,
+              pinIdx: 0,
+              type: 'OUTPUT',
+              label: n.label,
+              vhdlName: makeUniqueVhdl(n.label, 'F'),
+              minterms: []
+            });
+          } else {
+            for (let i = 0; i < 7; i++) {
+              const shortLabel = segCount > 1 ? `${n.label}.${SEG_LABELS[i]}` : SEG_LABELS[i];
+              const vhdlRaw = segCount > 1 ? `${n.label}_${SEG_LABELS[i]}` : `seg_${SEG_LABELS[i]}`;
+              outputs.push({
+                key: `seg_${n.id}_${i}`,
+                nodeId: n.id,
+                pinIdx: i,
+                type: 'SEVENSEG',
+                label: shortLabel,
+                vhdlName: makeUniqueVhdl(vhdlRaw, `seg_${SEG_LABELS[i]}`),
+                minterms: []
+              });
+            }
+          }
+        }
+
+        // Build Truth Table rows
+        const truthRows = [];
+        const totalRows = nVars > 0 ? (1 << nVars) : 0;
+        for (let r = 0; r < totalRows; r++) {
+          const overrides = new Map();
+          const bits = [];
+          for (let i = 0; i < nVars; i++) {
+            const bit = (r >> (nVars - 1 - i)) & 1;
+            bits.push(bit);
+            overrides.set(inputNodes[i].id, bit);
+          }
+          const evalRes = evaluateCircuit(overrides);
+          const outVals = {};
+          for (const o of outputs) {
+            const raw = evalRes.get(o.nodeId);
+            const v = o.type === 'SEVENSEG' ? (Array.isArray(raw) ? raw[o.pinIdx] : 0) : (raw || 0);
+            outVals[o.key] = v;
+            if (v === 1) o.minterms.push(r);
+          }
+          truthRows.push({ index: r, bits, outVals });
+        }
+
+        // Minimize every output
+        for (const o of outputs) {
+          o.minimized = minimizeSOP(o.minterms, varNames);
+        }
+
+        // Validate selectedOutputKey
+        if (state.selectedOutputKey !== 'ALL' && !outputs.some(o => o.key === state.selectedOutputKey)) {
+          state.selectedOutputKey = outputs.length > 0 ? 'ALL' : 'ALL';
+        }
+
+        const drawnGateCount = state.nodes.filter(n => !['INPUT', 'OUTPUT', 'SEVENSEG'].includes(n.type)).length;
+        state.analysis = { inputNodes, varNames, outputs, truthRows, drawnGateCount };
+      }
+
+      // =========================================================================
+      // 10. OUTPUT SELECTOR BARS, TRUTH TABLE & BOOLEAN EQUATIONS RENDERER
+      // =========================================================================
+      function renderOutputSelectors() {
+        const a = state.analysis;
+        const rightWrap = document.getElementById('rightOutputSelector');
+        const minWrap = document.getElementById('minCircuitOutputSelector');
+        if (!a || a.outputs.length === 0) {
+          rightWrap.innerHTML = `<span class="text-xs th-text-muted">No outputs placed</span>`;
+          minWrap.innerHTML = `<span class="text-xs th-text-muted">No outputs placed</span>`;
+          return;
+        }
+
+        const buildChips = (container, includeAll) => {
+          container.innerHTML = '';
+          const items = includeAll ? [{ key: 'ALL', label: 'All' }, ...a.outputs] : a.outputs;
+          const activeKey = (!includeAll && state.selectedOutputKey === 'ALL') ? a.outputs[0].key : state.selectedOutputKey;
+
+          for (const item of items) {
+            const active = item.key === activeKey;
+            const btn = document.createElement('button');
+            btn.className = `px-2.5 py-0.5 rounded text-xs font-mono-code font-semibold transition shrink-0 ${active ? 'bg-blue-600 text-white' : 'th-app th-text-sec hover:th-text border th-border'}`;
+            btn.textContent = item.label;
+            btn.addEventListener('click', () => {
+              state.selectedOutputKey = item.key;
+              renderOutputSelectors();
+              renderTruthTableAndEquations();
+              renderKMaps();
+              renderMinimizedCircuit();
+              if (state.activeWorkspace === 'min') requestAnimationFrame(() => recenterMinViewport());
+            });
+            container.appendChild(btn);
+          }
+        };
+
+        buildChips(rightWrap, true);
+        buildChips(minWrap, false);
+      }
+
+      function renderTruthTableAndEquations() {
+        const a = state.analysis;
+        const eqCont = document.getElementById('equationsContainer');
+        const ttCont = document.getElementById('truthTableContainer');
+
+        if (!a || a.inputNodes.length === 0 || a.outputs.length === 0) {
+          eqCont.innerHTML = `<div class="p-4 rounded-lg th-elevated border th-border text-xs th-text-muted text-center">Place at least one Input and one Output (LED or 7-Segment) to analyze equations.</div>`;
+          ttCont.innerHTML = `<div class="p-6 text-xs th-text-muted text-center">No truth table available.</div>`;
+          return;
+        }
+
+        const visibleOuts = state.selectedOutputKey === 'ALL'
+          ? a.outputs
+          : a.outputs.filter(o => o.key === state.selectedOutputKey);
+
+        // Render Minimized Equations
+        eqCont.innerHTML = visibleOuts.map(o => {
+          const mintermStr = o.minterms.length ? `Σm(${o.minterms.join(', ')})` : 'Σm(∅)';
+          return `
+            <div class="p-3 rounded-lg th-elevated border th-border flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-blue-500">Minimized SOP (${escapeHtml(o.label)})</span>
+                <span class="font-mono-code text-[10px] th-text-muted">${mintermStr}</span>
+              </div>
+              <div class="font-mono-code text-sm font-bold th-text break-all">
+                ${escapeHtml(o.label)} = <span class="text-emerald-500">${escapeHtml(o.minimized.expr)}</span>
+              </div>
+            </div>`;
+        }).join('');
+
+        // Determine currently active input combination for live row highlight
+        const liveRowIdx = a.inputNodes.reduce((acc, n) => (acc << 1) | (n.value ? 1 : 0), 0);
+
+        let html = `<table class="w-full text-center font-mono-code text-xs border-collapse">
+          <thead class="th-elevated sticky top-0 z-10 border-b th-border">
+            <tr>
+              <th class="py-2 px-2 th-text-muted font-semibold">#</th>
+              ${a.varNames.map(v => `<th class="py-2 px-2.5 th-text font-bold">${escapeHtml(v)}</th>`).join('')}
+              <th class="w-px p-0 bg-blue-500/30"></th>
+              ${visibleOuts.map(o => `<th class="py-2 px-2.5 text-blue-500 font-bold">${escapeHtml(o.label)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-500/15">`;
+
+        for (const row of a.truthRows) {
+          const isLive = row.index === liveRowIdx;
+          html += `<tr data-sim-row="${row.index}" class="cursor-pointer transition ${isLive ? 'bg-blue-500/15 font-bold' : 'hover:bg-blue-500/10'}">
+            <td class="py-1.5 px-2 th-text-muted text-[10px]">${row.index}</td>
+            ${row.bits.map(b => `<td class="py-1.5 px-2.5 ${b ? 'th-text font-semibold' : 'th-text-muted'}">${b}</td>`).join('')}
+            <td class="w-px p-0 bg-blue-500/25"></td>
+            ${visibleOuts.map(o => {
+              const v = row.outVals[o.key];
+              return `<td class="py-1.5 px-2.5 font-bold ${v ? 'text-emerald-500' : 'th-text-muted'}">${v}</td>`;
+            }).join('')}
+          </tr>`;
+        }
+        html += `</tbody></table>`;
+        ttCont.innerHTML = html;
+
+        // Click any row to apply those inputs live
+        ttCont.querySelectorAll('[data-sim-row]').forEach(tr => {
+          tr.addEventListener('click', () => {
+            const idx = parseInt(tr.dataset.simRow, 10);
+            const row = a.truthRows[idx];
+            if (!row) return;
+            a.inputNodes.forEach((n, i) => { n.value = row.bits[i]; });
+            renderCanvas();
+            renderTruthTableAndEquations();
+            renderMinimizedCircuit();
+          });
+        });
+      }
+
+      // =========================================================================
+      // 11. KARNAUGH MAP VISUALIZER (1, 2, 3 & 4 VARIABLES)
+      // =========================================================================
+      function renderSingleKMap(o, varNames, truthRows) {
+        const nVars = varNames.length;
+        let rowVars = [], colVars = [], rowCodes = [''], colCodes = [''];
+
+        if (nVars === 1) {
+          colVars = [varNames[0]]; colCodes = ['0', '1'];
+          rowVars = []; rowCodes = [''];
+        } else if (nVars === 2) {
+          rowVars = [varNames[0]]; rowCodes = ['0', '1'];
+          colVars = [varNames[1]]; colCodes = ['0', '1'];
+        } else if (nVars === 3) {
+          rowVars = [varNames[0], varNames[1]]; rowCodes = ['00', '01', '11', '10'];
+          colVars = [varNames[2]]; colCodes = ['0', '1'];
+        } else {
+          rowVars = [varNames[0], varNames[1]]; rowCodes = ['00', '01', '11', '10'];
+          colVars = [varNames[2], varNames[3]]; colCodes = ['00', '01', '11', '10'];
+        }
+
+        const headerLabel = rowVars.length ? `${rowVars.join('')} \\ ${colVars.join('')}` : colVars.join('');
+
+        let tableHtml = `<table class="mx-auto border-collapse font-mono-code text-xs">
+          <thead>
+            <tr>
+              <th class="p-2 text-[11px] th-text-muted border th-border" style="background:var(--kmap-header-bg)">${escapeHtml(headerLabel)}</th>
+              ${colCodes.map(cc => `<th class="p-2 min-w-[48px] text-center th-text font-bold border th-border" style="background:var(--kmap-header-bg)">${cc}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>`;
+
+        for (const rc of rowCodes) {
+          tableHtml += `<tr>`;
+          tableHtml += `<th class="p-2 min-w-[44px] text-center th-text font-bold border th-border" style="background:var(--kmap-header-bg)">${rc || '—'}</th>`;
+          for (const cc of colCodes) {
+            const fullBin = rc + cc;
+            const mIdx = parseInt(fullBin, 2);
+            const val = truthRows[mIdx] ? truthRows[mIdx].outVals[o.key] : 0;
+
+            // Find covering prime implicant terms for visual color coding
+            const covering = (o.minimized.terms || []).filter(t => t.minterms.includes(mIdx));
+            const cellBg = val === 1 && covering.length > 0 ? covering[0].color.bg : 'var(--kmap-zero-bg)';
+            const cellBorder = val === 1 && covering.length > 0 ? `box-shadow: inset 0 0 0 2px ${covering[0].color.stroke};` : '';
+            const dots = covering.map(t => `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:${t.color.stroke}"></span>`).join('');
+
+            tableHtml += `<td class="relative p-2.5 text-center border th-border transition" style="background:${cellBg}; ${cellBorder}">
+              <span class="absolute top-0.5 left-1 text-[9px] th-text-muted">${mIdx}</span>
+              <span class="text-sm font-bold ${val ? 'text-emerald-500' : 'th-text-muted'}">${val}</span>
+              ${dots ? `<div class="flex justify-center gap-0.5 mt-0.5">${dots}</div>` : ''}
+            </td>`;
+          }
+          tableHtml += `</tr>`;
+        }
+        tableHtml += `</tbody></table>`;
+
+        const legendHtml = o.minimized.isConst
+          ? `<span class="text-xs font-mono-code th-text-sec">Constant ${o.minimized.constVal}</span>`
+          : o.minimized.terms.map(t => `
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono-code font-semibold border" style="background:${t.color.bg}; border-color:${t.color.stroke}; color:${t.color.text}">
+                ${escapeHtml(t.text)} <span class="opacity-70 text-[10px]">(${t.minterms.join(',')})</span>
+              </span>`).join('');
+
+        return `
+          <div class="p-3.5 rounded-lg th-elevated border th-border space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold th-text">K-Map: <span class="text-blue-500 font-mono-code">${escapeHtml(o.label)}</span></span>
+              <span class="font-mono-code text-xs font-bold text-emerald-500">${escapeHtml(o.label)} = ${escapeHtml(o.minimized.expr)}</span>
+            </div>
+            <div class="overflow-x-auto py-1">${tableHtml}</div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t th-border">${legendHtml}</div>
+          </div>`;
+      }
+
+      function renderKMaps() {
+        const a = state.analysis;
+        const cont = document.getElementById('kmapContainer');
+        if (!a || a.inputNodes.length === 0 || a.outputs.length === 0) {
+          cont.innerHTML = `<div class="p-6 rounded-lg th-elevated border th-border text-xs th-text-muted text-center">Add Inputs (1–4) and an Output to view Karnaugh Maps.</div>`;
+          return;
+        }
+        const visibleOuts = state.selectedOutputKey === 'ALL'
+          ? a.outputs
+          : a.outputs.filter(o => o.key === state.selectedOutputKey);
+        cont.innerHTML = visibleOuts.map(o => renderSingleKMap(o, a.varNames, a.truthRows)).join('');
+      }
+
+      // =========================================================================
+      // 12. MINIMIZED CIRCUIT SCHEMATIC GENERATOR (WITH 2-INPUT GATE TREE MODE)
+      // =========================================================================
+      function countMinimizedGates(minObj, twoInputMode) {
+        if (minObj.isConst) return 0;
+        const invVars = new Set();
+        let andGates = 0;
+        for (const t of minObj.terms) {
+          let litCount = 0;
+          for (let i = 0; i < t.pattern.length; i++) {
+            if (t.pattern[i] === '0') { invVars.add(i); litCount++; }
+            else if (t.pattern[i] === '1') { litCount++; }
+          }
+          if (litCount >= 2) andGates += twoInputMode ? (litCount - 1) : 1;
+        }
+        const orGates = minObj.terms.length >= 2 ? (twoInputMode ? (minObj.terms.length - 1) : 1) : 0;
+        return invVars.size + andGates + orGates;
+      }
+
+      function renderMinimizedCircuit() {
+        const a = state.analysis;
+        const compareEl = document.getElementById('gateCompareText');
+        const badgeEl = document.getElementById('gateReductionBadge');
+        const eqEl = document.getElementById('minBannerEq');
+        const subEl = document.getElementById('minSubtitle');
+
+        if (!a || a.outputs.length === 0 || a.inputNodes.length === 0) {
+          minCircuitSvgContainer.innerHTML = `<div class="p-8 text-xs th-text-muted text-center">No circuit outputs available to minimize.</div>`;
+          compareEl.textContent = 'Drawn Gates: 0 → Minimized Gates: 0';
+          eqEl.textContent = 'F = 0';
+          return;
+        }
+
+        const activeOut = a.outputs.find(o => o.key === state.selectedOutputKey) || a.outputs[0];
+        const minObj = activeOut.minimized;
+        const twoMode = state.useTwoInputGates;
+        const simOn = state.simEnabled;
+
+        eqEl.textContent = `${activeOut.label} = ${minObj.expr}`;
+        subEl.textContent = twoMode
+          ? 'Standard top-down bus schematic with 2-input AND/OR/NOT gate tree'
+          : 'Standard top-down bus schematic from Quine-McCluskey minimal SOP';
+
+        const minCount = countMinimizedGates(minObj, twoMode);
+        const drawnCount = a.drawnGateCount;
+        compareEl.textContent = `Drawn Gates: ${drawnCount} → Minimized (${activeOut.label}): ${minCount}`;
+        if (a.outputs.length === 1 && drawnCount > minCount) {
+          const pct = Math.round(((drawnCount - minCount) / drawnCount) * 100);
+          badgeEl.textContent = `-${pct}% Gates Saved`;
+          badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+        } else {
+          badgeEl.textContent = twoMode ? '2-Input Standard' : 'Minimal SOP';
+          badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-500 border border-blue-500/30';
+        }
+
+        const stroke = 'var(--gate-stroke)';
+        const fill = 'var(--gate-fill)';
+        const txt = 'var(--gate-text)';
+        const highCol = '#22c55e';
+        const lowCol = stroke;
+        const pausedCol = '#64748b';
+
+        const sigCol = (isHigh) => !simOn ? pausedCol : (isHigh ? highCol : lowCol);
+        const sigW = (isHigh) => (simOn && isHigh) ? 2.4 : 1.7;
+
+        // Live input values for simulation highlighting
+        const inVals = a.inputNodes.map(n => (n.value ? 1 : 0));
+
+        // Constant 0 or 1 case
+        if (minObj.isConst) {
+          const isHigh = minObj.constVal === 1;
+          const col = sigCol(isHigh);
+          minCircuitSvgContainer.innerHTML = `
+            <svg width="360" height="140" viewBox="0 0 360 140">
+              <rect x="40" y="45" width="76" height="44" rx="6" fill="${fill}" stroke="${col}" stroke-width="2"/>
+              <text x="78" y="72" text-anchor="middle" fill="${col}" font-family="JetBrains Mono" font-size="14" font-weight="700">CONST ${minObj.constVal}</text>
+              <line x1="116" y1="67" x2="230" y2="67" stroke="${col}" stroke-width="${sigW(isHigh)}"/>
+              <rect x="230" y="45" width="84" height="44" rx="6" fill="${fill}" stroke="${simOn && isHigh ? '#f59e0b' : stroke}" stroke-width="2"/>
+              <text x="272" y="72" text-anchor="middle" fill="${txt}" font-family="JetBrains Mono" font-size="13" font-weight="700">${escapeHtml(activeOut.label)}</text>
+            </svg>`;
+          return;
+        }
+
+        const nVars = a.varNames.length;
+        const terms = minObj.terms;
+        const rowH = 76;
+        const topGateY = 136;
+        const svgH = Math.max(260, topGateY + terms.length * rowH + 28);
+        const busBotY = svgH - 22;
+
+        // Track inverted inputs needed
+        const needNot = new Set();
+        terms.forEach(t => {
+          for (let i = 0; i < nVars; i++) if (t.pattern[i] === '0') needNot.add(i);
+        });
+
+        let svgParts = [];
+        const railX = {};
+        const notRailX = {};
+
+        // 1. Draw Top-Down Vertical Input Bus Rails & Downward-Pointing NOT Gates
+        let railCursor = 48;
+        const labelY = 24;
+        const termY = 38;
+        const branchY = 54;
+        const notTopY = 66;
+        const notBotY = 86;
+
+        for (let i = 0; i < nVars; i++) {
+          const isHigh = inVals[i] === 1;
+          const tCol = sigCol(isHigh);
+          const tW = sigW(isHigh);
+          railX[i] = railCursor;
+
+          // Top input label & terminal pin
+          svgParts.push(`<text x="${railX[i]}" y="${labelY}" text-anchor="middle" fill="${simOn && isHigh ? highCol : txt}" font-family="JetBrains Mono" font-size="13" font-weight="700">${escapeHtml(a.varNames[i])}</text>`);
+          svgParts.push(`<rect x="${railX[i] - 3.5}" y="${termY - 3.5}" width="7" height="7" rx="1" fill="${tCol}"/>`);
+
+          // Straight vertical TRUE rail going all the way down
+          svgParts.push(`<line x1="${railX[i]}" y1="${termY}" x2="${railX[i]}" y2="${busBotY}" stroke="${tCol}" stroke-width="${tW}"/>`);
+
+          if (needNot.has(i)) {
+            const invHigh = !isHigh;
+            const iCol = sigCol(invHigh);
+            const iW = sigW(invHigh);
+            const nx = railX[i] + 32;
+            notRailX[i] = nx;
+
+            // Branch horizontally from true rail into downward-pointing NOT gate
+            svgParts.push(`<circle cx="${railX[i]}" cy="${branchY}" r="3" fill="${tCol}"/>`);
+            svgParts.push(`<path d="M ${railX[i]} ${branchY} L ${nx} ${branchY} L ${nx} ${notTopY}" fill="none" stroke="${tCol}" stroke-width="${tW}"/>`);
+
+            // Subtle complemented label above NOT gate
+            svgParts.push(`<text x="${nx}" y="${branchY - 6}" text-anchor="middle" fill="${simOn && invHigh ? highCol : 'var(--text-muted)'}" font-family="JetBrains Mono" font-size="10" font-weight="600">${escapeHtml(a.varNames[i])}'</text>`);
+
+            // Downward-pointing NOT gate triangle + bottom inversion bubble
+            svgParts.push(`<polygon points="${nx - 11},${notTopY} ${nx + 11},${notTopY} ${nx},${notBotY}" fill="${fill}" stroke="${simOn && invHigh ? highCol : '#3b82f6'}" stroke-width="1.8"/>`);
+            svgParts.push(`<circle cx="${nx}" cy="${notBotY + 4.5}" r="4" fill="${fill}" stroke="${simOn && invHigh ? highCol : '#3b82f6'}" stroke-width="1.8"/>`);
+
+            // Straight vertical COMPLEMENTED rail going all the way down
+            svgParts.push(`<line x1="${nx}" y1="${notBotY + 8.5}" x2="${nx}" y2="${busBotY}" stroke="${iCol}" stroke-width="${iW}"/>`);
+
+            railCursor += 78;
+          } else {
+            railCursor += 50;
+          }
+        }
+
+        // Helper to draw a gate symbol with live active border
+        const drawGate = (type, x, y, labelTxt, isActive) => {
+          const w = 56, h = 38;
+          const gStroke = simOn && isActive ? highCol : stroke;
+          if (type === 'AND') {
+            svgParts.push(`<path d="M ${x} ${y - h / 2} L ${x + 28} ${y - h / 2} A 19 19 0 0 1 ${x + 28} ${y + h / 2} L ${x} ${y + h / 2} Z" fill="${fill}" stroke="${gStroke}" stroke-width="2"/>`);
+          } else {
+            svgParts.push(`<path d="M ${x} ${y - h / 2} Q ${x + 12} ${y} ${x} ${y + h / 2} L ${x + 24} ${y + h / 2} Q ${x + 44} ${y + h / 2} ${x + 56} ${y} Q ${x + 44} ${y - h / 2} ${x + 24} ${y - h / 2} Z" fill="${fill}" stroke="${gStroke}" stroke-width="2"/>`);
+          }
+          svgParts.push(`<text x="${x + 24}" y="${y + 4}" text-anchor="middle" fill="${txt}" font-family="JetBrains Mono" font-size="9.5" font-weight="700">${labelTxt}</text>`);
+          return { outX: x + (type === 'AND' ? 47 : 56), outY: y };
+        };
+
+        // 2. Draw Product Terms (AND Layer or 2-Input AND Cascade)
+        const andStartX = Math.max(220, railCursor + 34);
+        const termOutputs = [];
+        let maxAndX = andStartX + 47;
+
+        terms.forEach((t, tIdx) => {
+          const baseY = topGateY + tIdx * rowH;
+          const lits = [];
+          for (let i = 0; i < nVars; i++) {
+            if (t.pattern[i] === '1') {
+              lits.push({ x: railX[i], isHigh: inVals[i] === 1 });
+            } else if (t.pattern[i] === '0') {
+              lits.push({ x: notRailX[i], isHigh: inVals[i] === 0 });
+            }
+          }
+
+          if (lits.length === 1) {
+            const lit = lits[0];
+            const col = sigCol(lit.isHigh);
+            svgParts.push(`<circle cx="${lit.x}" cy="${baseY}" r="3.2" fill="${col}"/>`);
+            svgParts.push(`<line x1="${lit.x}" y1="${baseY}" x2="${andStartX + 47}" y2="${baseY}" stroke="${col}" stroke-width="${sigW(lit.isHigh)}"/>`);
+            termOutputs.push({ x: andStartX + 47, y: baseY, isHigh: lit.isHigh });
+          } else if (!twoMode || lits.length === 2) {
+            const termHigh = lits.every(l => l.isHigh);
+            const res = drawGate('AND', andStartX, baseY, 'AND', termHigh);
+            lits.forEach((lit, li) => {
+              const py = baseY - 12 + (24 / Math.max(1, lits.length - 1)) * li;
+              const col = sigCol(lit.isHigh);
+              svgParts.push(`<circle cx="${lit.x}" cy="${py}" r="3.2" fill="${col}"/>`);
+              svgParts.push(`<line x1="${lit.x}" y1="${py}" x2="${andStartX}" y2="${py}" stroke="${col}" stroke-width="${sigW(lit.isHigh)}"/>`);
+            });
+            termOutputs.push({ x: res.outX, y: res.outY, isHigh: termHigh });
+            maxAndX = Math.max(maxAndX, res.outX);
+          } else {
+            // 2-input AND cascade for 3 or 4 literals
+            let prev = null;
+            let gx = andStartX;
+            for (let li = 0; li < lits.length; li++) {
+              if (li === 0) {
+                prev = { x: lits[0].x, y: baseY - 9, isRail: true, isHigh: lits[0].isHigh };
+              } else {
+                const gy = baseY + (li - 1) * 8;
+                const outHigh = prev.isHigh && lits[li].isHigh;
+                const res = drawGate('AND', gx, gy, 'AND2', outHigh);
+                const topPinY = gy - 9;
+                const botPinY = gy + 9;
+                const pCol = sigCol(prev.isHigh);
+                if (prev.isRail) {
+                  svgParts.push(`<circle cx="${prev.x}" cy="${topPinY}" r="3.2" fill="${pCol}"/>`);
+                  svgParts.push(`<line x1="${prev.x}" y1="${topPinY}" x2="${gx}" y2="${topPinY}" stroke="${pCol}" stroke-width="${sigW(prev.isHigh)}"/>`);
+                } else {
+                  const midX = (prev.x + gx) / 2;
+                  svgParts.push(`<path d="M ${prev.x} ${prev.y} L ${midX} ${prev.y} L ${midX} ${topPinY} L ${gx} ${topPinY}" fill="none" stroke="${pCol}" stroke-width="${sigW(prev.isHigh)}"/>`);
+                }
+                const bCol = sigCol(lits[li].isHigh);
+                svgParts.push(`<circle cx="${lits[li].x}" cy="${botPinY}" r="3.2" fill="${bCol}"/>`);
+                svgParts.push(`<line x1="${lits[li].x}" y1="${botPinY}" x2="${gx}" y2="${botPinY}" stroke="${bCol}" stroke-width="${sigW(lits[li].isHigh)}"/>`);
+                prev = { x: res.outX, y: res.outY, isRail: false, isHigh: outHigh };
+                gx += 84;
+                maxAndX = Math.max(maxAndX, res.outX);
+              }
+            }
+            termOutputs.push({ x: prev.x, y: prev.y, isHigh: prev.isHigh });
+          }
+        });
+
+        // 3. Draw Sum Layer (OR Gate or 2-Input OR Tree) with Orthogonal (Manhattan) Routing
+        let finalOut = termOutputs[0];
+        const channelGap = 12;
+        const orX = maxAndX + Math.max(56, termOutputs.length * channelGap + 28);
+
+        if (termOutputs.length > 1) {
+          if (!twoMode || termOutputs.length === 2) {
+            const midY = (termOutputs[0].y + termOutputs[termOutputs.length - 1].y) / 2;
+            const orHigh = termOutputs.some(to => to.isHigh);
+            const res = drawGate('OR', orX, midY, 'OR', orHigh);
+            termOutputs.forEach((to, idx) => {
+              const py = midY - 12 + (24 / Math.max(1, termOutputs.length - 1)) * idx;
+              const chanX = maxAndX + 20 + idx * channelGap;
+              const col = sigCol(to.isHigh);
+              svgParts.push(`<path d="M ${to.x} ${to.y} L ${chanX} ${to.y} L ${chanX} ${py} L ${orX + 4} ${py}" fill="none" stroke="${col}" stroke-width="${sigW(to.isHigh)}"/>`);
+            });
+            finalOut = { x: res.outX, y: res.outY, isHigh: orHigh };
+          } else {
+            // Balanced 2-input OR tree with orthogonal routing
+            let layer = [...termOutputs];
+            let stageX = maxAndX + 64;
+            while (layer.length > 1) {
+              const nextLayer = [];
+              for (let i = 0; i < layer.length; i += 2) {
+                if (i + 1 < layer.length) {
+                  const aPt = layer[i], bPt = layer[i + 1];
+                  const gy = (aPt.y + bPt.y) / 2;
+                  const orHigh = aPt.isHigh || bPt.isHigh;
+                  const res = drawGate('OR', stageX, gy, 'OR2', orHigh);
+                  const midX = (Math.max(aPt.x, bPt.x) + stageX) / 2;
+                  svgParts.push(`<path d="M ${aPt.x} ${aPt.y} L ${midX} ${aPt.y} L ${midX} ${gy - 9} L ${stageX + 4} ${gy - 9}" fill="none" stroke="${sigCol(aPt.isHigh)}" stroke-width="${sigW(aPt.isHigh)}"/>`);
+                  svgParts.push(`<path d="M ${bPt.x} ${bPt.y} L ${midX} ${bPt.y} L ${midX} ${gy + 9} L ${stageX + 4} ${gy + 9}" fill="none" stroke="${sigCol(bPt.isHigh)}" stroke-width="${sigW(bPt.isHigh)}"/>`);
+                  nextLayer.push({ x: res.outX, y: res.outY, isHigh: orHigh });
+                } else {
+                  nextLayer.push(layer[i]);
+                }
+              }
+              layer = nextLayer;
+              stageX += 96;
+            }
+            finalOut = layer[0];
+          }
+        }
+
+        // 4. Output Terminal Box
+        const outBoxX = finalOut.x + 52;
+        const outCol = sigCol(finalOut.isHigh);
+        svgParts.push(`<line x1="${finalOut.x}" y1="${finalOut.y}" x2="${outBoxX}" y2="${finalOut.y}" stroke="${outCol}" stroke-width="${sigW(finalOut.isHigh)}"/>`);
+        svgParts.push(`<rect x="${outBoxX}" y="${finalOut.y - 17}" width="76" height="34" rx="6" fill="${fill}" stroke="${simOn && finalOut.isHigh ? '#f59e0b' : stroke}" stroke-width="2"/>`);
+        svgParts.push(`<text x="${outBoxX + 38}" y="${finalOut.y + 4}" text-anchor="middle" fill="${simOn && finalOut.isHigh ? '#f59e0b' : txt}" font-family="JetBrains Mono" font-size="12" font-weight="700">${escapeHtml(activeOut.label)}</text>`);
+
+        const svgW = outBoxX + 96;
+        minCircuitSvgContainer.innerHTML = `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">${svgParts.join('')}</svg>`;
+      }
+
+      // =========================================================================
+      // 13. VHDL GENERATOR: OPTIMIZED design.vhd + AUTO-GENERATED testbench.vhd
+      // =========================================================================
+      function highlightVhdl(code) {
+        let s = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        s = s.replace(/(--.*)/g, '<span class="vhdl-comment">$1</span>');
+        const kws = ['library', 'use', 'entity', 'is', 'port', 'map', 'in', 'out', 'end', 'architecture', 'of', 'begin', 'signal', 'process', 'variable', 'for', 'loop', 'wait', 'work'];
+        s = s.replace(new RegExp(`\\b(${kws.join('|')})\\b`, 'gi'), '<span class="vhdl-kw">$1</span>');
+        s = s.replace(/\b(STD_LOGIC|STD_LOGIC_1164|NUMERIC_STD|IEEE|unsigned|downto|ns)\b/g, '<span class="vhdl-type">$1</span>');
+        s = s.replace(/\b(and|or|not|nand|nor|xor|xnor)\b/g, '<span class="vhdl-op">$1</span>');
+        s = s.replace(/('[01]')/g, '<span class="vhdl-lit">$1</span>');
+        return s;
+      }
+
+      function generateVhdl() {
+        const a = state.analysis;
+        if (!a) return;
+
+        // Sanitized unique input port names
+        const usedIn = new Set();
+        const inNames = a.inputNodes.map((n, idx) => {
+          let id = sanitizeVhdlId(n.label, `IN${idx + 1}`);
+          while (usedIn.has(id)) id += '_1';
+          usedIn.add(id);
+          return id;
+        });
+
+        const activeIns = inNames.length > 0 ? inNames : ['A'];
+        const activeOuts = a.outputs.length > 0 ? a.outputs.map(o => o.vhdlName) : ['F'];
+
+        // 1. Optimized Dataflow design.vhd
+        const optAssigns = a.outputs.length === 0
+          ? `    F <= '0';`
+          : a.outputs.map(o => {
+              let expr = "'0'";
+              if (o.minimized.isConst) {
+                expr = `'${o.minimized.constVal}'`;
+              } else {
+                expr = o.minimized.terms.map(t => {
+                  const parts = [];
+                  for (let i = 0; i < inNames.length; i++) {
+                    if (t.pattern[i] === '1') parts.push(inNames[i]);
+                    else if (t.pattern[i] === '0') parts.push(`(not ${inNames[i]})`);
+                  }
+                  return parts.length > 1 ? `(${parts.join(' and ')})` : parts[0];
+                }).join(' or ');
+              }
+              return `    ${o.vhdlName} <= ${expr};`;
+            }).join('\n');
+
+        state.designVhdlString =
+`-- ============================================================================
+-- Generated by LogicLab DSD | Created by Mohaimen0
+-- Auto-generated Optimized VHDL Design (design.vhd)
+-- ============================================================================
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+
+entity logic_circuit is
+    Port (
+        ${activeIns.join(', ')} : in  STD_LOGIC;
+        ${activeOuts.join(', ')} : out STD_LOGIC
+    );
+end logic_circuit;
+
+architecture Dataflow of logic_circuit is
+begin
+${optAssigns}
+end Dataflow;`;
+
+        // 2. Ready-to-run EDA Playground testbench.vhd
+        const nVars = activeIns.length;
+        const maxVal = (1 << nVars) - 1;
+        const portMapLines = [
+          ...activeIns.map(p => `            ${p} => ${p}`),
+          ...activeOuts.map(p => `            ${p} => ${p}`)
+        ].join(',\n');
+
+        const stimAssigns = activeIns.map((p, idx) =>
+          `            ${p} <= count(${nVars - 1 - idx});`
+        ).join('\n');
+
+        state.tbVhdlString =
+`-- ============================================================================
+-- Generated by LogicLab DSD | Created by Mohaimen0
+-- Auto-generated VHDL Testbench (testbench.vhd)
+-- ============================================================================
+library IEEE;
+use IEEE.STD_LOGIC_1164.ALL;
+use IEEE.NUMERIC_STD.ALL;
+
+entity tb_logic_circuit is
+end tb_logic_circuit;
+
+architecture sim of tb_logic_circuit is
+    signal ${activeIns.join(', ')} : STD_LOGIC := '0';
+    signal ${activeOuts.join(', ')} : STD_LOGIC;
+begin
+    -- Instantiate Design Under Test (DUT)
+    uut: entity work.logic_circuit
+        port map (
+${portMapLines}
+        );
+
+    -- Exhaustive stimulus: cycles through all ${1 << nVars} combinations (0 to ${maxVal})
+    stim_proc: process
+        variable count : unsigned(${nVars - 1} downto 0);
+    begin
+        for i in 0 to ${maxVal} loop
+            count := to_unsigned(i, ${nVars});
+${stimAssigns}
+            wait for 10 ns;
+        end loop;
+        wait;
+    end process;
+end sim;`;
+
+        const code = state.vhdlTab === 'design' ? state.designVhdlString : state.tbVhdlString;
+        document.getElementById('vhdlCodeDisplay').innerHTML = highlightVhdl(code);
+      }
+
+      // =========================================================================
+      // 14. MASTER UPDATE CONTROLLER
+      // =========================================================================
+      function onCircuitChanged() {
+        renderCanvas();
+        if (!state.simEnabled) return;
+        runAnalysis();
+        renderOutputSelectors();
+        renderTruthTableAndEquations();
+        renderKMaps();
+        renderMinimizedCircuit();
+        generateVhdl();
+      }
+
+      function setSimulationEnabled(enabled) {
+        state.simEnabled = enabled;
+        const btn = document.getElementById('btnSimToggle');
+        const knob = document.getElementById('simToggleKnob');
+        const dot = document.getElementById('simStatusDot');
+        const label = document.getElementById('simStatusLabel');
+        const banner = document.getElementById('simPausedBanner');
+
+        btn.setAttribute('aria-checked', String(enabled));
+        if (enabled) {
+          btn.className = 'relative inline-flex h-4 w-9 items-center rounded-full bg-emerald-600 transition-colors focus:outline-none cursor-pointer';
+          knob.className = 'inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform translate-x-5';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 transition-all';
+          label.textContent = 'ON';
+          label.className = 'text-[11px] font-mono-code font-bold text-emerald-500 w-6';
+          banner.classList.add('hidden');
+          onCircuitChanged();
+          showToast('Simulation ON — Analysis updated', 'success');
+        } else {
+          btn.className = 'relative inline-flex h-4 w-9 items-center rounded-full bg-gray-600 transition-colors focus:outline-none cursor-pointer';
+          knob.className = 'inline-block h-3 w-3 transform rounded-full bg-gray-200 shadow transition-transform translate-x-1';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 transition-all';
+          label.textContent = 'OFF';
+          label.className = 'text-[11px] font-mono-code font-bold text-amber-500 w-6';
+          banner.classList.remove('hidden');
+          renderCanvas();
+          renderMinimizedCircuit();
+          showToast('Simulation OFF — Edit mode active', 'info');
+        }
+      }
+
+      // =========================================================================
+      // 15. CLICK-TO-CLICK WIRING, MULTI-SELECT, GROUP DRAG, PAN & ZOOM
+      // =========================================================================
+      function cancelWiring() {
+        if (!state.wiringStart) return;
+        state.wiringStart = null;
+        previewWire.classList.add('hidden');
+        renderCanvas();
+      }
+
+      function handlePinClick(nodeId, isOutput, pinIdx) {
+        const node = state.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+
+        if (!state.wiringStart) {
+          const pos = getPinPosition(node, isOutput, pinIdx);
+          state.wiringStart = { nodeId, isOutput, pinIdx, x: pos.x, y: pos.y };
+          previewWire.setAttribute('d', makeBezier(pos.x, pos.y, pos.x + 1, pos.y));
+          previewWire.classList.remove('hidden');
+          renderCanvas();
+          return;
+        }
+
+        const ws = state.wiringStart;
+        if (ws.nodeId === nodeId && ws.isOutput === isOutput && ws.pinIdx === pinIdx) {
+          cancelWiring();
+          return;
+        }
+        if (ws.isOutput === isOutput) {
+          showToast(isOutput ? 'Cannot connect two output pins together.' : 'Cannot connect two input pins together.', 'warning');
+          return;
+        }
+
+        const fromId = ws.isOutput ? ws.nodeId : nodeId;
+        const toId = ws.isOutput ? nodeId : ws.nodeId;
+        const toPin = ws.isOutput ? pinIdx : ws.pinIdx;
+
+        const ok = addWire(fromId, toId, toPin, false, true);
+        state.wiringStart = null;
+        previewWire.classList.add('hidden');
+        if (ok) onCircuitChanged();
+        else renderCanvas();
+      }
+
+      // Drawn Canvas Pointer Down
+      canvasViewport.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) return;
+
+        const delBtn = e.target.closest('[data-del-node]');
+        if (delBtn) {
+          e.stopPropagation();
+          deleteNodes([parseInt(delBtn.dataset.delNode, 10)]);
+          return;
+        }
+
+        const toggleBtn = e.target.closest('[data-toggle-input]');
+        if (toggleBtn) {
+          e.stopPropagation();
+          const node = state.nodes.find(n => n.id === parseInt(toggleBtn.dataset.toggleInput, 10));
+          if (node) {
+            node.value = node.value ? 0 : 1;
+            renderCanvas();
+            if (state.simEnabled) {
+              renderTruthTableAndEquations();
+              renderMinimizedCircuit();
+            }
+          }
+          return;
+        }
+
+        const outPin = e.target.closest('[data-pin-out]');
+        if (outPin) {
+          e.stopPropagation();
+          handlePinClick(parseInt(outPin.dataset.pinOut, 10), true, 0);
+          return;
+        }
+
+        const inPin = e.target.closest('[data-pin-in]');
+        if (inPin) {
+          e.stopPropagation();
+          handlePinClick(parseInt(inPin.dataset.pinIn, 10), false, parseInt(inPin.dataset.pinIdx, 10));
+          return;
+        }
+
+        const wireEl = e.target.closest('.wire-group');
+        if (wireEl) {
+          e.stopPropagation();
+          state.selectedWireId = parseInt(wireEl.dataset.wireId, 10);
+          state.selectedNodeIds.clear();
+          syncSelectionClasses();
+          return;
+        }
+
+        const nodeEl = e.target.closest('.gate-node');
+        if (nodeEl) {
+          e.stopPropagation();
+          if (e.target.tagName === 'INPUT') return;
+          const nodeId = parseInt(nodeEl.dataset.nodeId, 10);
+          const isMulti = e.ctrlKey || e.metaKey;
+
+          state.selectedWireId = null;
+          if (isMulti) {
+            if (state.selectedNodeIds.has(nodeId)) state.selectedNodeIds.delete(nodeId);
+            else state.selectedNodeIds.add(nodeId);
+          } else if (!state.selectedNodeIds.has(nodeId)) {
+            state.selectedNodeIds.clear();
+            state.selectedNodeIds.add(nodeId);
+          }
+          syncSelectionClasses();
+
+          // Prepare potential drag (only activates if moved > 4px so dblclick works reliably!)
+          const items = Array.from(state.selectedNodeIds).map(id => {
+            const n = state.nodes.find(nn => nn.id === id);
+            return n ? { nodeId: id, startX: n.x, startY: n.y } : null;
+          }).filter(Boolean);
+
+          state.draggingNodes = {
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            moved: false,
+            preSnapshot: createSnapshot(),
+            items
+          };
+          return;
+        }
+
+        // Empty space -> pan
+        state.panning = {
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          startViewX: state.view.x,
+          startViewY: state.view.y,
+          moved: false
+        };
+      });
+
+      // Double-click to rename Input / Output / 7-Segment
+      canvasViewport.addEventListener('dblclick', (e) => {
+        const renameEl = e.target.closest('[data-rename-node]');
+        if (renameEl) {
+          e.stopPropagation();
+          state.draggingNodes = null;
+          startInlineRename(parseInt(renameEl.dataset.renameNode, 10), renameEl);
+        }
+      });
+
+      // Right-click on Drawn Canvas
+      canvasViewport.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (state.wiringStart) { cancelWiring(); return; }
+        const wireEl = e.target.closest('.wire-group');
+        if (wireEl) {
+          deleteWire(parseInt(wireEl.dataset.wireId, 10));
+          showToast('Wire deleted', 'info');
+          return;
+        }
+        const nodeEl = e.target.closest('.gate-node');
+        if (nodeEl) {
+          deleteNodes([parseInt(nodeEl.dataset.nodeId, 10)]);
+          showToast('Component deleted', 'info');
+        }
+      });
+
+      // Minimized Circuit Pan & Zoom
+      minViewport.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        state.minPanning = {
+          startClientX: e.clientX,
+          startClientY: e.clientY,
+          startViewX: state.minView.x,
+          startViewY: state.minView.y
+        };
+      });
+
+      minViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        zoomViewport(minViewport, state.minView, applyMinViewportTransform, e.deltaY < 0 ? 1.1 : 0.9, e.clientX, e.clientY);
+      }, { passive: false });
+
+      // Global Pointer Move
+      window.addEventListener('pointermove', (e) => {
+        if (state.draggingNodes) {
+          const dxPx = e.clientX - state.draggingNodes.startClientX;
+          const dyPx = e.clientY - state.draggingNodes.startClientY;
+          if (!state.draggingNodes.moved && Math.hypot(dxPx, dyPx) > 4) {
+            state.draggingNodes.moved = true;
+          }
+          if (state.draggingNodes.moved) {
+            const dxWorld = dxPx / state.view.scale;
+            const dyWorld = dyPx / state.view.scale;
+            for (const item of state.draggingNodes.items) {
+              const n = state.nodes.find(nn => nn.id === item.nodeId);
+              if (n) {
+                n.x = snap(item.startX + dxWorld);
+                n.y = snap(item.startY + dyWorld);
+              }
+            }
+            renderCanvas();
+          }
+        } else if (state.panning) {
+          const dx = e.clientX - state.panning.startClientX;
+          const dy = e.clientY - state.panning.startClientY;
+          if (Math.hypot(dx, dy) > 4) state.panning.moved = true;
+          if (state.panning.moved) {
+            state.view.x = state.panning.startViewX + dx;
+            state.view.y = state.panning.startViewY + dy;
+            applyViewportTransform();
+          }
+        } else if (state.minPanning) {
+          state.minView.x = state.minPanning.startViewX + (e.clientX - state.minPanning.startClientX);
+          state.minView.y = state.minPanning.startViewY + (e.clientY - state.minPanning.startClientY);
+          applyMinViewportTransform();
+        }
+
+        if (state.wiringStart) {
+          const wpt = screenToWorld(e.clientX, e.clientY);
+          const ws = state.wiringStart;
+          const d = ws.isOutput ? makeBezier(ws.x, ws.y, wpt.x, wpt.y) : makeBezier(wpt.x, wpt.y, ws.x, ws.y);
+          previewWire.setAttribute('d', d);
+        }
+      });
+
+      // Global Pointer Up
+      window.addEventListener('pointerup', () => {
+        if (state.draggingNodes && state.draggingNodes.moved) {
+          pushUndo(state.draggingNodes.preSnapshot);
+        }
+        if (state.panning && !state.panning.moved) {
+          if (state.wiringStart) {
+            cancelWiring();
+          } else if (state.selectedNodeIds.size > 0 || state.selectedWireId !== null) {
+            state.selectedNodeIds.clear();
+            state.selectedWireId = null;
+            syncSelectionClasses();
+          }
+        }
+        state.draggingNodes = null;
+        state.panning = null;
+        state.minPanning = null;
+      });
+
+      // Drawn Canvas Wheel Zoom
+      canvasViewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        zoomViewport(canvasViewport, state.view, applyViewportTransform, e.deltaY < 0 ? 1.1 : 0.9, e.clientX, e.clientY);
+      }, { passive: false });
+
+      // Keyboard Shortcuts (Ctrl+Z, Esc, Delete)
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          performUndo();
+        } else if (e.key === 'Escape') {
+          cancelWiring();
+        } else if (e.key === 'Delete' || e.key === 'Backspace') {
+          if (state.selectedWireId !== null) {
+            deleteWire(state.selectedWireId);
+            showToast('Wire deleted', 'info');
+          } else if (state.selectedNodeIds.size > 0) {
+            const count = state.selectedNodeIds.size;
+            deleteNodes(Array.from(state.selectedNodeIds));
+            showToast(`Deleted ${count} component${count > 1 ? 's' : ''}`, 'info');
+          }
+        }
+      });
+
+      // =========================================================================
+      // 16. EXPANDED BUILT-IN CIRCUIT PRESETS
+      // =========================================================================
+      function loadPreset(key, recordUndo = true) {
+        if (recordUndo && state.nodes.length > 0) pushUndo();
+        state.nodes = [];
+        state.wires = [];
+        state.nextId = 1;
+        state.selectedNodeIds.clear();
+        state.selectedWireId = null;
+        state.selectedOutputKey = 'ALL';
+        cancelWiring();
+
+        if (key === 'redundant') {
+          const A = addNode('INPUT', 40, 60, 'A', 1);
+          const B = addNode('INPUT', 40, 180, 'B', 0);
+          const C = addNode('INPUT', 40, 300, 'C', 1);
+          const notB = addNode('NOT', 180, 140);
+          const and1 = addNode('AND', 300, 60);
+          const and2 = addNode('AND', 300, 160);
+          const and3 = addNode('AND', 300, 280);
+          const or1  = addNode('OR', 440, 110);
+          const or2  = addNode('OR', 560, 180);
+          const F    = addNode('OUTPUT', 700, 180, 'F');
+          addWire(B.id, notB.id, 0, true);
+          addWire(A.id, and1.id, 0, true); addWire(B.id, and1.id, 1, true);
+          addWire(A.id, and2.id, 0, true); addWire(notB.id, and2.id, 1, true);
+          addWire(B.id, and3.id, 0, true); addWire(C.id, and3.id, 1, true);
+          addWire(and1.id, or1.id, 0, true); addWire(and2.id, or1.id, 1, true);
+          addWire(or1.id, or2.id, 0, true); addWire(and3.id, or2.id, 1, true);
+          addWire(or2.id, F.id, 0, true);
+        } else if (key === 'halfadder') {
+          const A = addNode('INPUT', 60, 80, 'A', 1);
+          const B = addNode('INPUT', 60, 200, 'B', 1);
+          const xorG = addNode('XOR', 260, 80);
+          const andG = addNode('AND', 260, 200);
+          const Sum  = addNode('OUTPUT', 460, 80, 'Sum');
+          const Cout = addNode('OUTPUT', 460, 200, 'Cout');
+          addWire(A.id, xorG.id, 0, true); addWire(B.id, xorG.id, 1, true);
+          addWire(A.id, andG.id, 0, true); addWire(B.id, andG.id, 1, true);
+          addWire(xorG.id, Sum.id, 0, true);
+          addWire(andG.id, Cout.id, 0, true);
+        } else if (key === 'fulladder') {
+          const A   = addNode('INPUT', 40, 60, 'A', 1);
+          const B   = addNode('INPUT', 40, 160, 'B', 1);
+          const Cin = addNode('INPUT', 40, 260, 'Cin', 0);
+          const xor1 = addNode('XOR', 200, 80);
+          const xor2 = addNode('XOR', 360, 100);
+          const and1 = addNode('AND', 200, 220);
+          const and2 = addNode('AND', 360, 200);
+          const or1  = addNode('OR',  500, 220);
+          const Sum  = addNode('OUTPUT', 640, 100, 'Sum');
+          const Cout = addNode('OUTPUT', 640, 220, 'Cout');
+          addWire(A.id, xor1.id, 0, true); addWire(B.id, xor1.id, 1, true);
+          addWire(xor1.id, xor2.id, 0, true); addWire(Cin.id, xor2.id, 1, true);
+          addWire(A.id, and1.id, 0, true); addWire(B.id, and1.id, 1, true);
+          addWire(xor1.id, and2.id, 0, true); addWire(Cin.id, and2.id, 1, true);
+          addWire(and2.id, or1.id, 0, true); addWire(and1.id, or1.id, 1, true);
+          addWire(xor2.id, Sum.id, 0, true);
+          addWire(or1.id, Cout.id, 0, true);
+        } else if (key === 'mux2to1') {
+          const S  = addNode('INPUT', 40, 60, 'S', 0);
+          const D0 = addNode('INPUT', 40, 160, 'D0', 1);
+          const D1 = addNode('INPUT', 40, 260, 'D1', 0);
+          const notS = addNode('NOT', 180, 60);
+          const and0 = addNode('AND', 320, 100);
+          const and1 = addNode('AND', 320, 220);
+          const orY  = addNode('OR',  480, 160);
+          const Y    = addNode('OUTPUT', 620, 160, 'Y');
+          addWire(S.id, notS.id, 0, true);
+          addWire(notS.id, and0.id, 0, true); addWire(D0.id, and0.id, 1, true);
+          addWire(S.id, and1.id, 0, true);    addWire(D1.id, and1.id, 1, true);
+          addWire(and0.id, orY.id, 0, true);  addWire(and1.id, orY.id, 1, true);
+          addWire(orY.id, Y.id, 0, true);
+        } else if (key === 'dec2to4') {
+          const A = addNode('INPUT', 40, 100, 'A', 0);
+          const B = addNode('INPUT', 40, 260, 'B', 1);
+          const notA = addNode('NOT', 180, 60);
+          const notB = addNode('NOT', 180, 220);
+          const y0g = addNode('AND', 340, 40);
+          const y1g = addNode('AND', 340, 140);
+          const y2g = addNode('AND', 340, 240);
+          const y3g = addNode('AND', 340, 340);
+          const Y0 = addNode('OUTPUT', 500, 40, 'Y0');
+          const Y1 = addNode('OUTPUT', 500, 140, 'Y1');
+          const Y2 = addNode('OUTPUT', 500, 240, 'Y2');
+          const Y3 = addNode('OUTPUT', 500, 340, 'Y3');
+          addWire(A.id, notA.id, 0, true); addWire(B.id, notB.id, 0, true);
+          addWire(notA.id, y0g.id, 0, true); addWire(notB.id, y0g.id, 1, true);
+          addWire(notA.id, y1g.id, 0, true); addWire(B.id, y1g.id, 1, true);
+          addWire(A.id, y2g.id, 0, true);    addWire(notB.id, y2g.id, 1, true);
+          addWire(A.id, y3g.id, 0, true);    addWire(B.id, y3g.id, 1, true);
+          addWire(y0g.id, Y0.id, 0, true); addWire(y1g.id, Y1.id, 0, true);
+          addWire(y2g.id, Y2.id, 0, true); addWire(y3g.id, Y3.id, 0, true);
+        } else if (key === 'majority3') {
+          const A = addNode('INPUT', 40, 60, 'A', 1);
+          const B = addNode('INPUT', 40, 180, 'B', 1);
+          const C = addNode('INPUT', 40, 300, 'C', 0);
+          const ab = addNode('AND', 220, 60);
+          const bc = addNode('AND', 220, 180);
+          const ac = addNode('AND', 220, 300);
+          const or1 = addNode('OR', 380, 120);
+          const or2 = addNode('OR', 520, 200);
+          const Maj = addNode('OUTPUT', 660, 200, 'Maj');
+          addWire(A.id, ab.id, 0, true); addWire(B.id, ab.id, 1, true);
+          addWire(B.id, bc.id, 0, true); addWire(C.id, bc.id, 1, true);
+          addWire(A.id, ac.id, 0, true); addWire(C.id, ac.id, 1, true);
+          addWire(ab.id, or1.id, 0, true); addWire(bc.id, or1.id, 1, true);
+          addWire(or1.id, or2.id, 0, true); addWire(ac.id, or2.id, 1, true);
+          addWire(or2.id, Maj.id, 0, true);
+        } else if (key === 'bcd7seg') {
+          const A = addNode('INPUT', 40, 60,  'A', 0);
+          const B = addNode('INPUT', 40, 200, 'B', 1);
+          const C = addNode('INPUT', 40, 340, 'C', 0);
+          const D = addNode('INPUT', 40, 480, 'D', 1);
+          const nB = addNode('NOT', 180, 200);
+          const nC = addNode('NOT', 180, 340);
+          const nD = addNode('NOT', 180, 480);
+          addWire(B.id, nB.id, 0, true); addWire(C.id, nC.id, 0, true); addWire(D.id, nD.id, 0, true);
+          const bxnorD = addNode('XNOR', 320, 40);
+          const cxnorD = addNode('XNOR', 320, 120);
+          const nBnD   = addNode('AND',  320, 200);
+          const CnD    = addNode('AND',  320, 280);
+          const nBC    = addNode('AND',  320, 360);
+          const BnC    = addNode('AND',  320, 440);
+          const nCnD   = addNode('AND',  320, 520);
+          const BnD    = addNode('AND',  320, 600);
+          const bxorC  = addNode('XOR',  320, 680);
+          addWire(B.id, bxnorD.id, 0, true); addWire(D.id, bxnorD.id, 1, true);
+          addWire(C.id, cxnorD.id, 0, true); addWire(D.id, cxnorD.id, 1, true);
+          addWire(nB.id, nBnD.id, 0, true);  addWire(nD.id, nBnD.id, 1, true);
+          addWire(C.id, CnD.id, 0, true);    addWire(nD.id, CnD.id, 1, true);
+          addWire(nB.id, nBC.id, 0, true);   addWire(C.id, nBC.id, 1, true);
+          addWire(B.id, BnC.id, 0, true);    addWire(nC.id, BnC.id, 1, true);
+          addWire(nC.id, nCnD.id, 0, true);  addWire(nD.id, nCnD.id, 1, true);
+          addWire(B.id, BnD.id, 0, true);    addWire(nD.id, BnD.id, 1, true);
+          addWire(B.id, bxorC.id, 0, true);  addWire(C.id, bxorC.id, 1, true);
+
+          const a_or1 = addNode('OR', 480, 40); const a_out = addNode('OR', 620, 40);
+          addWire(A.id, a_or1.id, 0, true); addWire(C.id, a_or1.id, 1, true);
+          addWire(a_or1.id, a_out.id, 0, true); addWire(bxnorD.id, a_out.id, 1, true);
+
+          const b_out = addNode('OR', 620, 120);
+          addWire(nB.id, b_out.id, 0, true); addWire(cxnorD.id, b_out.id, 1, true);
+
+          const c_or1 = addNode('OR', 480, 200); const c_out = addNode('OR', 620, 200);
+          addWire(B.id, c_or1.id, 0, true); addWire(nC.id, c_or1.id, 1, true);
+          addWire(c_or1.id, c_out.id, 0, true); addWire(D.id, c_out.id, 1, true);
+
+          const BnCD = addNode('AND', 460, 320);
+          const d_or1 = addNode('OR', 480, 260); const d_or2 = addNode('OR', 480, 380);
+          const d_or3 = addNode('OR', 600, 280); const d_out = addNode('OR', 720, 300);
+          addWire(BnC.id, BnCD.id, 0, true); addWire(D.id, BnCD.id, 1, true);
+          addWire(nBnD.id, d_or1.id, 0, true); addWire(nBC.id, d_or1.id, 1, true);
+          addWire(CnD.id, d_or2.id, 0, true); addWire(BnCD.id, d_or2.id, 1, true);
+          addWire(d_or1.id, d_or3.id, 0, true); addWire(d_or2.id, d_or3.id, 1, true);
+          addWire(A.id, d_out.id, 0, true); addWire(d_or3.id, d_out.id, 1, true);
+
+          const e_out = addNode('OR', 620, 420);
+          addWire(nBnD.id, e_out.id, 0, true); addWire(CnD.id, e_out.id, 1, true);
+
+          const f_or1 = addNode('OR', 480, 500); const f_or2 = addNode('OR', 480, 580);
+          const f_out = addNode('OR', 620, 520);
+          addWire(A.id, f_or1.id, 0, true); addWire(nCnD.id, f_or1.id, 1, true);
+          addWire(BnC.id, f_or2.id, 0, true); addWire(BnD.id, f_or2.id, 1, true);
+          addWire(f_or1.id, f_out.id, 0, true); addWire(f_or2.id, f_out.id, 1, true);
+
+          const g_or1 = addNode('OR', 480, 660); const g_out = addNode('OR', 620, 640);
+          addWire(A.id, g_or1.id, 0, true); addWire(bxorC.id, g_or1.id, 1, true);
+          addWire(g_or1.id, g_out.id, 0, true); addWire(CnD.id, g_out.id, 1, true);
+
+          const seg = addNode('SEVENSEG', 880, 260, 'DISP');
+          addWire(a_out.id, seg.id, 0, true); addWire(b_out.id, seg.id, 1, true);
+          addWire(c_out.id, seg.id, 2, true); addWire(d_out.id, seg.id, 3, true);
+          addWire(e_out.id, seg.id, 4, true); addWire(f_out.id, seg.id, 5, true);
+          addWire(g_out.id, seg.id, 6, true);
+        }
+
+        onCircuitChanged();
+        requestAnimationFrame(() => recenterViewport());
+      }
+
+      // =========================================================================
+      // 17. UI CONTROLS & EVENT BINDINGS
+      // =========================================================================
+      document.getElementById('btnSimToggle').addEventListener('click', () => setSimulationEnabled(!state.simEnabled));
+      document.getElementById('btnResumeSimQuick').addEventListener('click', () => setSimulationEnabled(true));
+      document.getElementById('btnThemeToggle').addEventListener('click', toggleTheme);
+      btnUndo.addEventListener('click', performUndo);
+
+      document.querySelectorAll('.palette-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const type = btn.dataset.add;
+          const rect = canvasViewport.getBoundingClientRect();
+          const center = screenToWorld(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          const jitter = ((state.nodes.length % 5) - 2) * 24;
+          const created = addNode(type, center.x - 40 + jitter, center.y - 25 + jitter, null, 0, true);
+          if (created) onCircuitChanged();
+        });
+      });
+
+      // Drawn Zoom/Recenter
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        const r = canvasViewport.getBoundingClientRect();
+        zoomViewport(canvasViewport, state.view, applyViewportTransform, 1.2, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        const r = canvasViewport.getBoundingClientRect();
+        zoomViewport(canvasViewport, state.view, applyViewportTransform, 0.83, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById('btnRecenter').addEventListener('click', recenterViewport);
+
+      // Minimized Zoom/Recenter + 2-Input Gate Toggle
+      document.getElementById('btnMinZoomIn').addEventListener('click', () => {
+        const r = minViewport.getBoundingClientRect();
+        zoomViewport(minViewport, state.minView, applyMinViewportTransform, 1.2, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById('btnMinZoomOut').addEventListener('click', () => {
+        const r = minViewport.getBoundingClientRect();
+        zoomViewport(minViewport, state.minView, applyMinViewportTransform, 0.83, r.left + r.width / 2, r.top + r.height / 2);
+      });
+      document.getElementById('btnMinRecenter').addEventListener('click', recenterMinViewport);
+
+      document.getElementById('chkTwoInputGates').addEventListener('change', (e) => {
+        state.useTwoInputGates = e.target.checked;
+        renderMinimizedCircuit();
+        requestAnimationFrame(() => recenterMinViewport());
+      });
+
+      // Preset Selector
+      document.getElementById('presetSelect').addEventListener('change', (e) => {
+        loadPreset(e.target.value, true);
+        showToast(`Loaded: ${e.target.options[e.target.selectedIndex].text}`, 'info');
+      });
+
+      // Clear Canvas
+      document.getElementById('btnClearCanvas').addEventListener('click', () => {
+        if (state.nodes.length === 0) return;
+        pushUndo();
+        state.nodes = [];
+        state.wires = [];
+        state.selectedNodeIds.clear();
+        state.selectedWireId = null;
+        cancelWiring();
+        onCircuitChanged();
+        showToast('Canvas cleared', 'info');
+      });
+
+      // Help Popover
+      const helpPopover = document.getElementById('helpPopover');
+      document.getElementById('btnHelp').addEventListener('click', (e) => {
+        e.stopPropagation();
+        helpPopover.classList.toggle('hidden');
+      });
+      document.getElementById('btnCloseHelp').addEventListener('click', () => helpPopover.classList.add('hidden'));
+      document.addEventListener('click', (e) => {
+        if (!helpPopover.contains(e.target) && e.target.id !== 'btnHelp') helpPopover.classList.add('hidden');
+      });
+
+      // Workspace Switcher
+      const tabDrawn = document.getElementById('tabDrawnCircuit');
+      const tabMin = document.getElementById('tabMinCircuit');
+      const viewDrawn = document.getElementById('viewDrawnCircuit');
+      const viewMin = document.getElementById('viewMinCircuit');
+
+      function switchWorkspace(mode) {
+        state.activeWorkspace = mode;
+        if (mode === 'drawn') {
+          tabDrawn.className = 'px-3 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition flex items-center gap-1.5';
+          tabMin.className = 'px-3 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition flex items-center gap-1.5';
+          viewDrawn.classList.remove('hidden');
+          viewMin.classList.add('hidden');
+        } else {
+          tabMin.className = 'px-3 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition flex items-center gap-1.5';
+          tabDrawn.className = 'px-3 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition flex items-center gap-1.5';
+          viewMin.classList.remove('hidden');
+          viewDrawn.classList.add('hidden');
+          renderMinimizedCircuit();
+          requestAnimationFrame(() => recenterMinViewport());
+        }
+      }
+      tabDrawn.addEventListener('click', () => switchWorkspace('drawn'));
+      tabMin.addEventListener('click', () => switchWorkspace('min'));
+
+      // Right Panel Tabs
+      document.querySelectorAll('.rtab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.rtab;
+          state.activeRightTab = target;
+          document.querySelectorAll('.rtab-btn').forEach(b => {
+            b.className = b.dataset.rtab === target
+              ? 'rtab-btn px-3 py-1.5 text-xs font-semibold rounded-t-md border-b-2 border-blue-500 text-blue-500 th-panel transition'
+              : 'rtab-btn px-3 py-1.5 text-xs font-semibold rounded-t-md border-b-2 border-transparent th-text-sec hover:th-text transition';
+          });
+          ['truth', 'kmap', 'vhdl'].forEach(t => {
+            document.getElementById(`rtab-${t}`).classList.toggle('hidden', t !== target);
+          });
+          document.getElementById('rightOutputSelectorWrap').classList.toggle('hidden', target === 'vhdl');
+        });
+      });
+
+      // VHDL Sub-Tab Switcher (design.vhd vs testbench.vhd)
+      const btnVhdlDesign = document.getElementById('btnVhdlDesign');
+      const btnVhdlTb = document.getElementById('btnVhdlTb');
+      btnVhdlDesign.addEventListener('click', () => {
+        state.vhdlTab = 'design';
+        btnVhdlDesign.className = 'px-2.5 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition';
+        btnVhdlTb.className = 'px-2.5 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition';
+        generateVhdl();
+      });
+      btnVhdlTb.addEventListener('click', () => {
+        state.vhdlTab = 'tb';
+        btnVhdlTb.className = 'px-2.5 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition';
+        btnVhdlDesign.className = 'px-2.5 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition';
+        generateVhdl();
+      });
+      btnVhdlTb.addEventListener('click', () => {
+        state.vhdlTab = 'tb';
+        btnVhdlTb.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white transition';
+        btnVhdlDesign.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg th-text-sec hover:th-text transition';
+        generateVhdl();
+      });
+
+      // Copy Active VHDL
+      document.getElementById('btnCopyVhdl').addEventListener('click', () => {
+        const text = state.vhdlTab === 'design' ? state.designVhdlString : state.tbVhdlString;
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied ${state.vhdlTab === 'design' ? 'design.vhd' : 'testbench.vhd'}!`, 'success');
+        } catch (err) {
+          showToast('Copy failed. Please copy manually.', 'error');
+        }
+        document.body.removeChild(ta);
+      });
+
+      // Download Active VHDL
+      document.getElementById('btnDownloadVhdl').addEventListener('click', () => {
+        const text = state.vhdlTab === 'design' ? state.designVhdlString : state.tbVhdlString;
+        const filename = state.vhdlTab === 'design' ? 'design.vhd' : 'testbench.vhd';
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Downloaded ${filename}`, 'success');
+      });
+
+      // =========================================================================
+      // 18. INITIALIZE
+      // =========================================================================
+      window.addEventListener('load', () => {
+        applyViewportTransform();
+        applyMinViewportTransform();
+        loadPreset('redundant', false);
+      });
+    })();
+  </script>
+</body>
+</html>
