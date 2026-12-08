@@ -178,6 +178,50 @@
     .vhdl-op { color: var(--vhdl-op); font-weight: 600; }
     .vhdl-comment { color: var(--vhdl-comment); font-style: italic; }
     .vhdl-lit { color: var(--vhdl-lit); font-weight: 600; }
+
+    /* K-Map interactive group hover highlighting */
+    .kmap-eq-term,
+    .kmap-legend-pill {
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .kmap-eq-term.is-active,
+    .kmap-legend-pill.is-active {
+      transform: translateY(-1px);
+      box-shadow: 0 0 0 2px var(--term-color, #3b82f6);
+      filter: brightness(1.1);
+    }
+    .kmap-eq-term.is-dimmed,
+    .kmap-legend-pill.is-dimmed {
+      opacity: 0.35;
+    }
+    .kmap-loop-seg {
+      pointer-events: none;
+      transition: opacity 0.15s ease, border-width 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kmap-loop-seg.is-dimmed {
+      opacity: 0.18 !important;
+    }
+    .kmap-loop-seg.is-active {
+      opacity: 1 !important;
+      z-index: 25 !important;
+      border-width: 3px !important;
+      background-color: var(--loop-active-bg) !important;
+      box-shadow: 0 0 10px var(--loop-glow);
+    }
+    .kmap-cell {
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .kmap-cell.is-highlighted {
+      background-color: var(--cell-hl-bg) !important;
+    }
+    .kmap-cell.is-highlighted .kmap-cell-val {
+      transform: scale(1.15);
+      filter: brightness(1.15);
+    }
+    .kmap-cell.is-dimmed {
+      opacity: 0.55;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-blue-500/25">
@@ -1488,6 +1532,24 @@
       // =========================================================================
       // 11. KARNAUGH MAP VISUALIZER (1, 2, 3 & 4 VARIABLES)
       // =========================================================================
+      function getContiguousRuns(sortedIndices) {
+        if (!sortedIndices.length) return [];
+        const runs = [];
+        let start = sortedIndices[0];
+        let prev = sortedIndices[0];
+        for (let i = 1; i < sortedIndices.length; i++) {
+          if (sortedIndices[i] === prev + 1) {
+            prev = sortedIndices[i];
+          } else {
+            runs.push([start, prev]);
+            start = sortedIndices[i];
+            prev = sortedIndices[i];
+          }
+        }
+        runs.push([start, prev]);
+        return runs;
+      }
+
       function renderSingleKMap(o, varNames, truthRows) {
         const nVars = varNames.length;
         let rowVars = [], colVars = [], rowCodes = [''], colCodes = [''];
@@ -1507,56 +1569,198 @@
         }
 
         const headerLabel = rowVars.length ? `${rowVars.join('')} \\ ${colVars.join('')}` : colVars.join('');
+        const R = rowCodes.length;
+        const C = colCodes.length;
+        const terms = o.minimized.terms || [];
 
-        let tableHtml = `<table class="mx-auto border-collapse font-mono-code text-xs">
-          <thead>
-            <tr>
-              <th class="p-2 text-[11px] th-text-muted border th-border" style="background:var(--kmap-header-bg)">${escapeHtml(headerLabel)}</th>
-              ${colCodes.map(cc => `<th class="p-2 min-w-[48px] text-center th-text font-bold border th-border" style="background:var(--kmap-header-bg)">${cc}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>`;
-
-        for (const rc of rowCodes) {
-          tableHtml += `<tr>`;
-          tableHtml += `<th class="p-2 min-w-[44px] text-center th-text font-bold border th-border" style="background:var(--kmap-header-bg)">${rc || '—'}</th>`;
-          for (const cc of colCodes) {
-            const fullBin = rc + cc;
-            const mIdx = parseInt(fullBin, 2);
-            const val = truthRows[mIdx] ? truthRows[mIdx].outVals[o.key] : 0;
-
-            // Find covering prime implicant terms for visual color coding
-            const covering = (o.minimized.terms || []).filter(t => t.minterms.includes(mIdx));
-            const cellBg = val === 1 && covering.length > 0 ? covering[0].color.bg : 'var(--kmap-zero-bg)';
-            const cellBorder = val === 1 && covering.length > 0 ? `box-shadow: inset 0 0 0 2px ${covering[0].color.stroke};` : '';
-            const dots = covering.map(t => `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:${t.color.stroke}"></span>`).join('');
-
-            tableHtml += `<td class="relative p-2.5 text-center border th-border transition" style="background:${cellBg}; ${cellBorder}">
-              <span class="absolute top-0.5 left-1 text-[9px] th-text-muted">${mIdx}</span>
-              <span class="text-sm font-bold ${val ? 'text-emerald-500' : 'th-text-muted'}">${val}</span>
-              ${dots ? `<div class="flex justify-center gap-0.5 mt-0.5">${dots}</div>` : ''}
-            </td>`;
+        // Map each minterm to its (r, c) coordinate in the K-Map grid
+        const mToCoord = new Map();
+        for (let r = 0; r < R; r++) {
+          for (let c = 0; c < C; c++) {
+            const mIdx = parseInt(rowCodes[r] + colCodes[c], 2);
+            mToCoord.set(mIdx, { r, c });
           }
-          tableHtml += `</tr>`;
         }
-        tableHtml += `</tbody></table>`;
+
+        // Build interactive equation terms for the K-Map header
+        const eqTermsHtml = o.minimized.isConst
+          ? `<span class="font-mono-code text-xs font-bold text-emerald-500">${o.minimized.constVal}</span>`
+          : terms.map((t, tIdx) => `
+              <span class="kmap-eq-term inline-flex items-center px-1.5 py-0.5 rounded font-mono-code text-xs font-bold border"
+                    data-output-id="${escapeHtml(o.key)}"
+                    data-group-idx="${tIdx}"
+                    style="--term-color:${t.color.stroke}; background:${t.color.bg}; border-color:${t.color.stroke}; color:${t.color.text};">
+                ${escapeHtml(t.text)}
+              </span>`).join(`<span class="font-mono-code text-xs font-bold th-text-muted mx-0.5 select-none">+</span>`);
+
+        // Build K-Map group loop overlay segments (supports wrap-around groups)
+        let loopOverlaysHtml = '';
+        terms.forEach((t, tIdx) => {
+          const rSet = new Set();
+          const cSet = new Set();
+          t.minterms.forEach(m => {
+            const coord = mToCoord.get(m);
+            if (coord) { rSet.add(coord.r); cSet.add(coord.c); }
+          });
+          const rRuns = getContiguousRuns(Array.from(rSet).sort((a, b) => a - b));
+          const cRuns = getContiguousRuns(Array.from(cSet).sort((a, b) => a - b));
+          const wrapsRow = rRuns.length > 1;
+          const wrapsCol = cRuns.length > 1;
+          const inset = 3 + (tIdx % 3) * 2.5;
+          const activeBg = t.color.bg.replace('0.16', '0.32');
+          const glowCol = t.color.bg.replace('0.16', '0.45');
+
+          rRuns.forEach(([r0, r1], rRunIdx) => {
+            cRuns.forEach(([c0, c1], cRunIdx) => {
+              const topPct = (r0 / R) * 100;
+              const heightPct = ((r1 - r0 + 1) / R) * 100;
+              const leftPct = (c0 / C) * 100;
+              const widthPct = ((c1 - c0 + 1) / C) * 100;
+
+              // Open borders on wrapped edges for authentic wrap-around loop look
+              const bTop = (wrapsRow && rRunIdx === 0) ? 'none' : `2px solid ${t.color.stroke}`;
+              const bBot = (wrapsRow && rRunIdx === 1) ? 'none' : `2px solid ${t.color.stroke}`;
+              const bLeft = (wrapsCol && cRunIdx === 0) ? 'none' : `2px solid ${t.color.stroke}`;
+              const bRight = (wrapsCol && cRunIdx === 1) ? 'none' : `2px solid ${t.color.stroke}`;
+
+              const radTL = (bTop !== 'none' && bLeft !== 'none') ? '8px' : '0px';
+              const radTR = (bTop !== 'none' && bRight !== 'none') ? '8px' : '0px';
+              const radBR = (bBot !== 'none' && bRight !== 'none') ? '8px' : '0px';
+              const radBL = (bBot !== 'none' && bLeft !== 'none') ? '8px' : '0px';
+
+              loopOverlaysHtml += `
+                <div class="kmap-loop-seg absolute z-10"
+                     data-output-id="${escapeHtml(o.key)}"
+                     data-group-idx="${tIdx}"
+                     style="top:calc(${topPct}% + ${bTop === 'none' ? 0 : inset}px);
+                            left:calc(${leftPct}% + ${bLeft === 'none' ? 0 : inset}px);
+                            height:calc(${heightPct}% - ${(bTop === 'none' ? 0 : inset) + (bBot === 'none' ? 0 : inset)}px);
+                            width:calc(${widthPct}% - ${(bLeft === 'none' ? 0 : inset) + (bRight === 'none' ? 0 : inset)}px);
+                            background-color:${t.color.bg};
+                            border-top:${bTop}; border-bottom:${bBot}; border-left:${bLeft}; border-right:${bRight};
+                            border-radius:${radTL} ${radTR} ${radBR} ${radBL};
+                            --loop-active-bg:${activeBg};
+                            --loop-glow:${glowCol};">
+                </div>`;
+            });
+          });
+        });
+
+        // Build aligned CSS Grid K-Map (Header + Row Labels + Interactive Cell Grid with Loop Overlays)
+        const cellW = 54;
+        const cellH = 48;
+        let gridCellsHtml = '';
+        for (let r = 0; r < R; r++) {
+          for (let c = 0; c < C; c++) {
+            const mIdx = parseInt(rowCodes[r] + colCodes[c], 2);
+            const val = truthRows[mIdx] ? truthRows[mIdx].outVals[o.key] : 0;
+            const coveringIdxs = [];
+            terms.forEach((t, tIdx) => {
+              if (t.minterms.includes(mIdx)) coveringIdxs.push(tIdx);
+            });
+            const dots = coveringIdxs.map(tIdx => `<span class="w-1.5 h-1.5 rounded-full inline-block" style="background:${terms[tIdx].color.stroke}"></span>`).join('');
+            const hlBg = coveringIdxs.length > 0 ? terms[coveringIdxs[0]].color.bg.replace('0.16', '0.28') : 'rgba(59,130,246,0.18)';
+
+            gridCellsHtml += `
+              <div class="kmap-cell relative flex flex-col items-center justify-center border-r border-b th-border"
+                   data-minterm="${mIdx}"
+                   data-groups="${coveringIdxs.join(',')}"
+                   style="width:${cellW}px; height:${cellH}px; background:var(--kmap-zero-bg); --cell-hl-bg:${hlBg};">
+                <span class="absolute top-0.5 left-1 text-[9px] th-text-muted z-20">${mIdx}</span>
+                <span class="kmap-cell-val text-sm font-bold z-20 transition-transform ${val ? 'text-emerald-500' : 'th-text-muted'}">${val}</span>
+                ${dots ? `<div class="flex justify-center gap-0.5 mt-0.5 z-20">${dots}</div>` : ''}
+              </div>`;
+          }
+        }
+
+        const kmapGridHtml = `
+          <div class="inline-grid font-mono-code text-xs mx-auto" style="grid-template-columns: auto ${C * cellW}px;">
+            <!-- Top-left corner header -->
+            <div class="px-2.5 flex items-center justify-center text-[11px] th-text-muted border th-border font-semibold" style="height:34px; background:var(--kmap-header-bg)">
+              ${escapeHtml(headerLabel)}
+            </div>
+            <!-- Column Gray code headers -->
+            <div class="grid border-t border-r border-b th-border" style="grid-template-columns: repeat(${C}, ${cellW}px); height:34px; background:var(--kmap-header-bg)">
+              ${colCodes.map(cc => `<div class="flex items-center justify-center th-text font-bold border-r last:border-r-0 th-border">${cc}</div>`).join('')}
+            </div>
+            <!-- Row Gray code headers -->
+            <div class="grid border-l border-r border-b th-border" style="grid-template-rows: repeat(${R}, ${cellH}px); background:var(--kmap-header-bg)">
+              ${rowCodes.map(rc => `<div class="px-2.5 flex items-center justify-center th-text font-bold border-b last:border-b-0 th-border">${rc || '—'}</div>`).join('')}
+            </div>
+            <!-- Cells + Group Loop Overlays -->
+            <div class="relative grid" style="grid-template-columns: repeat(${C}, ${cellW}px); grid-template-rows: repeat(${R}, ${cellH}px);">
+              ${gridCellsHtml}
+              ${loopOverlaysHtml}
+            </div>
+          </div>`;
 
         const legendHtml = o.minimized.isConst
           ? `<span class="text-xs font-mono-code th-text-sec">Constant ${o.minimized.constVal}</span>`
-          : o.minimized.terms.map(t => `
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono-code font-semibold border" style="background:${t.color.bg}; border-color:${t.color.stroke}; color:${t.color.text}">
+          : terms.map((t, tIdx) => `
+              <span class="kmap-legend-pill inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono-code font-semibold border"
+                    data-output-id="${escapeHtml(o.key)}"
+                    data-group-idx="${tIdx}"
+                    style="--term-color:${t.color.stroke}; background:${t.color.bg}; border-color:${t.color.stroke}; color:${t.color.text}">
                 ${escapeHtml(t.text)} <span class="opacity-70 text-[10px]">(${t.minterms.join(',')})</span>
               </span>`).join('');
 
         return `
-          <div class="p-3.5 rounded-lg th-elevated border th-border space-y-3">
-            <div class="flex items-center justify-between gap-2">
+          <div class="kmap-card p-3.5 rounded-lg th-elevated border th-border space-y-3" data-output-id="${escapeHtml(o.key)}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-bold th-text">K-Map: <span class="text-blue-500 font-mono-code">${escapeHtml(o.label)}</span></span>
-              <span class="font-mono-code text-xs font-bold text-emerald-500">${escapeHtml(o.label)} = ${escapeHtml(o.minimized.expr)}</span>
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="font-mono-code text-xs font-bold th-text mr-0.5">${escapeHtml(o.label)} =</span>
+                ${eqTermsHtml}
+              </div>
             </div>
-            <div class="overflow-x-auto py-1">${tableHtml}</div>
+            <div class="overflow-x-auto py-1 flex justify-center">${kmapGridHtml}</div>
             <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t th-border">${legendHtml}</div>
           </div>`;
+      }
+
+      function bindKMapHoverEvents(container) {
+        container.querySelectorAll('.kmap-card').forEach(card => {
+          const triggers = card.querySelectorAll('.kmap-eq-term, .kmap-legend-pill');
+          const loops = card.querySelectorAll('.kmap-loop-seg');
+          const cells = card.querySelectorAll('.kmap-cell');
+
+          const clearHighlight = () => {
+            triggers.forEach(el => el.classList.remove('is-active', 'is-dimmed'));
+            loops.forEach(el => el.classList.remove('is-active', 'is-dimmed'));
+            cells.forEach(el => el.classList.remove('is-highlighted', 'is-dimmed'));
+          };
+
+          triggers.forEach(trigger => {
+            trigger.addEventListener('mouseenter', () => {
+              const gIdx = trigger.dataset.groupIdx;
+              const termColor = trigger.style.getPropertyValue('--term-color');
+
+              triggers.forEach(el => {
+                const match = el.dataset.groupIdx === gIdx;
+                el.classList.toggle('is-active', match);
+                el.classList.toggle('is-dimmed', !match);
+              });
+
+              loops.forEach(el => {
+                const match = el.dataset.groupIdx === gIdx;
+                el.classList.toggle('is-active', match);
+                el.classList.toggle('is-dimmed', !match);
+              });
+
+              cells.forEach(cell => {
+                const groups = cell.dataset.groups ? cell.dataset.groups.split(',') : [];
+                const match = groups.includes(gIdx);
+                if (match && termColor) {
+                  cell.style.setProperty('--cell-hl-bg', `${termColor}2e`);
+                }
+                cell.classList.toggle('is-highlighted', match);
+                cell.classList.toggle('is-dimmed', !match);
+              });
+            });
+
+            trigger.addEventListener('mouseleave', clearHighlight);
+          });
+        });
       }
 
       function renderKMaps() {
@@ -1570,6 +1774,7 @@
           ? a.outputs
           : a.outputs.filter(o => o.key === state.selectedOutputKey);
         cont.innerHTML = visibleOuts.map(o => renderSingleKMap(o, a.varNames, a.truthRows)).join('');
+        bindKMapHoverEvents(cont);
       }
 
       // =========================================================================
@@ -2601,12 +2806,6 @@ end sim;`;
         state.vhdlTab = 'tb';
         btnVhdlTb.className = 'px-2.5 py-1 text-xs font-semibold rounded bg-blue-600 text-white transition';
         btnVhdlDesign.className = 'px-2.5 py-1 text-xs font-semibold rounded th-text-sec hover:th-text transition';
-        generateVhdl();
-      });
-      btnVhdlTb.addEventListener('click', () => {
-        state.vhdlTab = 'tb';
-        btnVhdlTb.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-600 text-white transition';
-        btnVhdlDesign.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg th-text-sec hover:th-text transition';
         generateVhdl();
       });
 
