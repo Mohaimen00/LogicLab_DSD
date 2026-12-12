@@ -87,4 +87,3 @@ To keep simulation instant and aligned with introductory Digital System Design c
 ## Getting Started
 
 * **Run Online:** Click **[Launch LogicLab DSD Live Simulation](https://mohaimen00.github.io/LogicLab_DSD/)** to start immediately in your browser.
-* **Run Locally:** Clone **[LogicLab DSD on GitHub](https://github.com/Mohaimen00/LogicLab_DSD)** and open `index.html` (or `logiclab_dsd.html`) in any modern browser—no build tools or dependencies required.
