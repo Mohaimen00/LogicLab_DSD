@@ -81,7 +81,6 @@ To keep simulation instant and aligned with introductory Digital System Design c
 | **Combinational Logic Only** | Sequential components (flip-flops, latches, clocks, counters, registers) and feedback wire loops are not supported. |
 | **Strict Binary Values (`0` and `1`)** | Don't-care (`X`) conditions and high-impedance (`Z`) states are not supported; every output cell evaluates strictly to `0` or `1`. |
 | **Ideal Zero-Delay Simulation** | The Waveform viewer models functional state transitions (`10 ns` per input step) without physical gate propagation delays or glitch/hazard timing. |
-| **One-Way VHDL Generation** | `design.vhd` and `testbench.vhd` are exported from your circuit or table, but editing VHDL text does not reverse-generate a schematic. |
 | **Per-Output K-Map View** | Multi-output designs (such as the BCD to 7-Segment decoder) simplify each output independently and display one output's K-Map at a time. |
 
 ---
