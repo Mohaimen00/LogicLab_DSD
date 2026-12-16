@@ -302,6 +302,13 @@
       background: var(--accent);
       color: #ffffff;
     }
+    .segmented.disabled-seg {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+    .min-el {
+      transition: opacity 0.14s ease, stroke 0.14s ease;
+    }
 
     /* =========================================================================
        4. MAIN WORKSPACE SPLIT (LEFT CAD BOARD + RIGHT ANALYSIS TABS)
@@ -316,12 +323,49 @@
     /* Left Panel */
     .left-pane {
       flex: 1.35 1 0;
-      min-width: 360px;
+      min-width: 240px;
       display: flex;
       flex-direction: column;
-      border-right: 1px solid var(--border-color);
       background: var(--bg-panel);
       min-height: 0;
+    }
+    .pane-resizer {
+      flex: 0 0 6px;
+      background: var(--bg-app);
+      border-left: 1px solid var(--border-color);
+      border-right: 1px solid var(--border-color);
+      cursor: col-resize;
+      position: relative;
+      z-index: 12;
+      transition: background 0.15s, border-color 0.15s;
+      touch-action: none;
+    }
+    .pane-resizer::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 2px;
+      height: 36px;
+      transform: translate(-50%, -50%);
+      border-radius: 999px;
+      background: var(--border-strong);
+      transition: background 0.15s, height 0.15s;
+    }
+    .pane-resizer:hover,
+    .pane-resizer.dragging {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .pane-resizer:hover::after,
+    .pane-resizer.dragging::after {
+      background: var(--accent);
+      height: 52px;
+    }
+    body.resizing-panes,
+    body.resizing-panes * {
+      cursor: col-resize !important;
+      user-select: none !important;
     }
     .left-tabs {
       flex-shrink: 0;
@@ -502,6 +546,9 @@
       top: 0; left: 0;
       overflow: visible;
       pointer-events: none;
+    }
+    #minPreviewSvg {
+      pointer-events: auto;
     }
     .wire-hit {
       fill: none;
@@ -725,7 +772,7 @@
        ========================================================================= */
     .right-pane {
       flex: 1 1 0;
-      min-width: 340px;
+      min-width: 280px;
       max-width: 560px;
       display: flex;
       flex-direction: column;
@@ -969,6 +1016,17 @@
       background: var(--bg-elevated);
       border-bottom: 1px solid var(--border-color);
     }
+    .vhdl-subbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-color);
+    }
     .vhdl-code {
       flex: 1 1 0;
       min-height: 0;
@@ -1136,7 +1194,8 @@
     @media (max-width: 920px) {
       .workspace { flex-direction: column; }
       .left-pane { flex: 1.1 1 0; min-width: 0; border-right: none; border-bottom: 1px solid var(--border-color); }
-      .right-pane { flex: 0.9 1 0; min-width: 0; max-width: none; }
+      .pane-resizer { display: none; }
+      .right-pane { flex: 0.9 1 0 !important; min-width: 0; max-width: none !important; }
       .brand-credit { display: none; }
     }
   </style>
@@ -1253,15 +1312,17 @@
         <div id="viewMin" class="hidden" style="flex:1 1 0; display:flex; flex-direction:column; min-height:0;">
           <div class="palette-bar" style="justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span style="font-size:11.5px; font-weight:700; color:var(--text-secondary);">Form:</span>
-              <div class="segmented">
+              <span id="minViewFormLabel" style="font-size:11.5px; font-weight:700; color:var(--text-secondary);">Form:</span>
+              <div id="minViewFormSeg" class="segmented">
                 <button id="btnMinViewSop" class="seg-btn active mono">SOP</button>
                 <button id="btnMinViewPos" class="seg-btn mono">POS</button>
               </div>
               <span style="font-size:11.5px; font-weight:700; color:var(--text-secondary);">Gate Style:</span>
               <select id="implModeSelect" class="select-ui">
-                <option value="sop2">2-Input Gates (Default)</option>
-                <option value="sop">Standard (2–4 Input Gates)</option>
+                <option value="opt">Minimized (Fewest Gates)</option>
+                <option value="opt2">Minimized (2-Input Only)</option>
+                <option value="sop2">2-Input Gates (SOP / POS)</option>
+                <option value="sop">2-4 Input Gates (SOP / POS)</option>
                 <option value="nand">NAND Gates Only</option>
                 <option value="nor">NOR Gates Only</option>
               </select>
@@ -1271,7 +1332,6 @@
           </div>
 
           <div id="minViewport" class="viewport">
-            <div class="vp-hint">Auto-minimized preview • Drag to pan, scroll to zoom</div>
             <div id="minWorld" class="world-layer">
               <svg id="minPreviewSvg" class="wires-svg"></svg>
             </div>
@@ -1286,6 +1346,9 @@
           </div>
         </div>
       </section>
+
+      <!-- Draggable Split-Pane Divider -->
+      <div id="paneResizer" class="pane-resizer" title="Drag to resize panels • Double-click to reset"></div>
 
       <!-- ==================== RIGHT PANEL: ANALYSIS, WAVEFORM & VHDL ==================== -->
       <section class="right-pane">
@@ -1353,6 +1416,14 @@
                 <button id="btnCopyVhdl" class="btn btn-sm">Copy</button>
                 <button id="btnDownloadVhdl" class="btn btn-sm btn-primary">Download</button>
               </div>
+            </div>
+            <div id="vhdlSubbar" class="vhdl-subbar">
+              <div class="segmented" title="Select VHDL modeling style">
+                <button class="seg-btn active" data-vhdl-arch="dataflow">Dataflow</button>
+                <button class="seg-btn" data-vhdl-arch="behavioral">Behavioral</button>
+                <button class="seg-btn" data-vhdl-arch="structural">Structural</button>
+              </div>
+              <div id="vhdlSubOpts" style="display:flex; align-items:center; gap:5px;"></div>
             </div>
             <pre id="vhdlCodePre" class="vhdl-code mono"></pre>
           </div>
@@ -1488,7 +1559,11 @@
         leftTab: 'drawn',   // 'drawn' | 'min'
         rightTab: 'truth',  // 'truth' | 'kmap' | 'min' | 'wave' | 'vhdl'
         vhdlTab: 'design',  // 'design' | 'tb'
-        implMode: 'sop2',   // 'sop2' | 'sop' | 'nand' | 'nor'
+        vhdlArch: 'dataflow',          // 'dataflow' | 'behavioral' | 'structural'
+        vhdlDataflowMode: 'bool',      // 'bool' | 'when' | 'with'
+        vhdlBehavMode: 'if',           // 'if' | 'case'
+        vhdlStructSource: 'minimized', // 'minimized' | 'board'
+        implMode: 'opt',    // 'opt' | 'opt2' | 'sop2' | 'sop' | 'nand' | 'nor'
         minForm: 'sop',     // 'sop' | 'pos'
         kmapMode: 'sop',    // 'sop' | 'pos'
         waveCursor: 0,
@@ -3202,6 +3277,352 @@
         return 1 + countGatesInMinTree(n.left, needInvSet) + countGatesInMinTree(n.right, needInvSet);
       }
 
+      // Canonical key for common sub-expression sharing (CSE) across outputs
+      function exprKey(n) {
+        if (!n) return 'null';
+        if (n.op === 'CONST') return `C:${n.val ? 1 : 0}`;
+        if (n.op === 'LIT') return `L:${n.varIdx}_${n.neg ? 1 : 0}`;
+        if (n.op === 'NAND_INV' || n.op === 'NOR_INV' || n.op === 'NOT') {
+          return `${n.op}(${exprKey(n.arg)})`;
+        }
+        const kids = n.args ? n.args.map(exprKey) : [exprKey(n.left), exprKey(n.right)];
+        kids.sort();
+        return `${n.op}(${kids.join(',')})`;
+      }
+
+      function countForestStats(treeList, needInvOut = null, enableShare = false) {
+        const seen = enableShare ? new Set() : null;
+        const needInv = needInvOut || new Set();
+        let gates = 0;
+        let pins = 0;
+
+        function walk(n) {
+          if (!n || n.op === 'CONST') return;
+          if (n.op === 'LIT') {
+            if (n.neg) needInv.add(n.varIdx);
+            return;
+          }
+          if (seen) {
+            const k = exprKey(n);
+            if (seen.has(k)) return;
+            seen.add(k);
+          }
+          gates += 1;
+          if (n.op === 'NAND_INV' || n.op === 'NOR_INV') {
+            pins += 2;
+            walk(n.arg);
+          } else if (n.op === 'NOT') {
+            pins += 1;
+            walk(n.arg);
+          } else if (n.args) {
+            pins += n.args.length;
+            n.args.forEach(walk);
+          } else {
+            pins += 2;
+            walk(n.left);
+            walk(n.right);
+          }
+        }
+
+        for (const t of treeList) walk(t);
+        gates += needInv.size;
+        pins += needInv.size;
+        return { gates, pins };
+      }
+
+      function evalTreeMask(n, varMasks, fullMask) {
+        if (!n || n.op === 'CONST') return (n && n.val) ? fullMask : 0;
+        if (n.op === 'LIT') return n.neg ? (~varMasks[n.varIdx] & fullMask) : varMasks[n.varIdx];
+        if (n.op === 'NAND_INV' || n.op === 'NOR_INV' || n.op === 'NOT') {
+          return (~evalTreeMask(n.arg, varMasks, fullMask)) & fullMask;
+        }
+        const vals = n.args
+          ? n.args.map(ch => evalTreeMask(ch, varMasks, fullMask))
+          : [evalTreeMask(n.left, varMasks, fullMask), evalTreeMask(n.right, varMasks, fullMask)];
+        switch (n.op) {
+          case 'AND':  return vals.reduce((a, b) => a & b, fullMask);
+          case 'NAND': return (~vals.reduce((a, b) => a & b, fullMask)) & fullMask;
+          case 'OR':   return vals.reduce((a, b) => a | b, 0);
+          case 'NOR':  return (~vals.reduce((a, b) => a | b, 0)) & fullMask;
+          case 'XOR':  return vals.reduce((a, b) => a ^ b, 0);
+          case 'XNOR': return (~vals.reduce((a, b) => a ^ b, 0)) & fullMask;
+          default:     return 0;
+        }
+      }
+
+      function buildMaskFromValues(values) {
+        let mask = 0;
+        for (let i = 0; i < values.length; i++) {
+          if (values[i]) mask |= (1 << i);
+        }
+        return mask;
+      }
+
+      function buildVarMasks(nVars) {
+        const total = 1 << nVars;
+        const masks = [];
+        for (let v = 0; v < nVars; v++) {
+          let m = 0;
+          for (let r = 0; r < total; r++) {
+            if ((r >> (nVars - 1 - v)) & 1) m |= (1 << r);
+          }
+          masks.push(m);
+        }
+        return masks;
+      }
+
+      function maskToValues(mask, totalRows) {
+        const arr = [];
+        for (let r = 0; r < totalRows; r++) arr.push((mask >> r) & 1);
+        return arr;
+      }
+
+      // Build candidate trees for a single output using full gate library (XOR/XNOR/NAND/NOR/AND/OR/NOT)
+      function buildOptimalCandidates(outObj, varNames, allowMultiIn, tieForm = 'sop') {
+        const nVars = varNames.length;
+        const totalRows = 1 << nVars;
+        const fullMask = (1 << totalRows) - 1;
+        const varMasks = buildVarMasks(nVars);
+        const targetMask = buildMaskFromValues(outObj.values);
+
+        const cands = [];
+        const seen = new Set();
+
+        const tryPush = (rawTree) => {
+          if (!rawTree) return;
+          const t = normalizeMax4(rawTree);
+          if (evalTreeMask(t, varMasks, fullMask) !== targetMask) return;
+          const k = exprKey(t);
+          if (seen.has(k)) return;
+          seen.add(k);
+          cands.push(t);
+        };
+
+        // 1. Constants
+        if (targetMask === 0) { tryPush({ op: 'CONST', val: 0 }); return cands; }
+        if (targetMask === fullMask) { tryPush({ op: 'CONST', val: 1 }); return cands; }
+
+        // 2. Single literal
+        for (let v = 0; v < nVars; v++) {
+          if (targetMask === varMasks[v]) { tryPush({ op: 'LIT', varIdx: v, neg: false }); return cands; }
+          if (targetMask === (~varMasks[v] & fullMask)) { tryPush({ op: 'LIT', varIdx: v, neg: true }); return cands; }
+        }
+
+        // 3. Single NAND / NOR gate (complement is a single product or sum term)
+        const invMask = (~targetMask) & fullMask;
+        const invOnes = [];
+        const invZeros = [];
+        for (let r = 0; r < totalRows; r++) ((invMask >> r) & 1 ? invOnes : invZeros).push(r);
+        const qmInvSop = runQuineMcCluskey(invOnes, nVars);
+        if (!qmInvSop.isConst && qmInvSop.implicants.length === 1) {
+          const pat = qmInvSop.implicants[0].pattern;
+          const lits = [];
+          for (let i = 0; i < pat.length; i++) {
+            if (pat[i] !== '-') lits.push({ op: 'LIT', varIdx: i, neg: pat[i] === '0' });
+          }
+          if (lits.length === 2) tryPush({ op: 'NAND', left: lits[0], right: lits[1] });
+          else if (allowMultiIn && lits.length >= 3 && lits.length <= 4) tryPush({ op: 'NAND', args: lits });
+        }
+        const qmInvPos = runQuineMcCluskey(invZeros, nVars);
+        if (!qmInvPos.isConst && qmInvPos.implicants.length === 1) {
+          const pat = qmInvPos.implicants[0].pattern;
+          const lits = [];
+          for (let i = 0; i < pat.length; i++) {
+            if (pat[i] !== '-') lits.push({ op: 'LIT', varIdx: i, neg: pat[i] === '1' });
+          }
+          if (lits.length === 2) tryPush({ op: 'NOR', left: lits[0], right: lits[1] });
+          else if (allowMultiIn && lits.length >= 3 && lits.length <= 4) tryPush({ op: 'NOR', args: lits });
+        }
+
+        // 4. Exact linear / parity functions (XOR & XNOR over subsets of variables)
+        for (let sub = 1; sub < (1 << nVars); sub++) {
+          const idxs = [];
+          let pm = 0;
+          for (let v = 0; v < nVars; v++) {
+            if ((sub >> v) & 1) { idxs.push(v); pm ^= varMasks[v]; }
+          }
+          if (idxs.length < 2) continue;
+          const lits = idxs.map(v => ({ op: 'LIT', varIdx: v, neg: false }));
+          if (targetMask === pm) {
+            if (allowMultiIn && idxs.length <= 4) tryPush({ op: 'XOR', args: lits });
+            tryPush(buildBalancedTree(lits, 'XOR'));
+            if (idxs.length === 3) {
+              // Add all 3 pairings so shared 2-input XOR (like A^B in Full Adder) can be reused
+              tryPush({ op: 'XOR', left: { op: 'XOR', left: lits[0], right: lits[1] }, right: lits[2] });
+              tryPush({ op: 'XOR', left: { op: 'XOR', left: lits[0], right: lits[2] }, right: lits[1] });
+              tryPush({ op: 'XOR', left: { op: 'XOR', left: lits[1], right: lits[2] }, right: lits[0] });
+            }
+          } else if (targetMask === (~pm & fullMask)) {
+            if (allowMultiIn && idxs.length <= 4) tryPush({ op: 'XNOR', args: lits });
+            if (idxs.length === 2) {
+              tryPush({ op: 'XNOR', left: lits[0], right: lits[1] });
+            } else if (idxs.length === 3) {
+              tryPush({ op: 'XNOR', left: { op: 'XOR', left: lits[0], right: lits[1] }, right: lits[2] });
+              tryPush({ op: 'XNOR', left: { op: 'XOR', left: lits[0], right: lits[2] }, right: lits[1] });
+              tryPush({ op: 'XNOR', left: { op: 'XOR', left: lits[1], right: lits[2] }, right: lits[0] });
+            } else {
+              const tail = buildBalancedTree(lits.slice(0, -1), 'XOR');
+              tryPush({ op: 'XNOR', left: tail, right: lits[lits.length - 1] });
+            }
+          }
+        }
+
+        // 5. Shannon-Davio XOR / XNOR decomposition: f = v ^ g when f(v=1) == ~f(v=0)
+        function synthSimpleSubMask(subMask) {
+          if (subMask === 0) return { op: 'CONST', val: 0 };
+          if (subMask === fullMask) return { op: 'CONST', val: 1 };
+          for (let v = 0; v < nVars; v++) {
+            if (subMask === varMasks[v]) return { op: 'LIT', varIdx: v, neg: false };
+            if (subMask === (~varMasks[v] & fullMask)) return { op: 'LIT', varIdx: v, neg: true };
+          }
+          const subVals = maskToValues(subMask, totalRows);
+          const ones = [];
+          const zeros = [];
+          subVals.forEach((val, idx) => (val ? ones : zeros).push(idx));
+          const subOut = {
+            values: subVals,
+            qmSop: runQuineMcCluskey(ones, nVars),
+            qmPos: runQuineMcCluskey(zeros, nVars)
+          };
+          const tSop = normalizeMax4(buildMinExprTree(subOut, varNames, allowMultiIn ? 'sop' : 'sop2', 'sop'));
+          const tPos = normalizeMax4(buildMinExprTree(subOut, varNames, allowMultiIn ? 'sop' : 'sop2', 'pos'));
+          const sSop = countForestStats([tSop], null, true);
+          const sPos = countForestStats([tPos], null, true);
+          return (sSop.gates * 1000 + sSop.pins <= sPos.gates * 1000 + sPos.pins) ? tSop : tPos;
+        }
+
+        for (let v = 0; v < nVars; v++) {
+          const vm = varMasks[v];
+          const step = 1 << (nVars - 1 - v);
+          let isLinearXor = true;
+          let gMask = 0;
+          for (let r = 0; r < totalRows; r++) {
+            if ((r & step) === 0) {
+              const b0 = (targetMask >> r) & 1;
+              const b1 = (targetMask >> (r | step)) & 1;
+              if (b0 === b1) { isLinearXor = false; break; }
+              if (b0) { gMask |= (1 << r) | (1 << (r | step)); }
+            }
+          }
+          if (isLinearXor) {
+            const gTree = synthSimpleSubMask(gMask);
+            const invGTree = synthSimpleSubMask((~gMask) & fullMask);
+            tryPush({ op: 'XOR', left: { op: 'LIT', varIdx: v, neg: false }, right: gTree });
+            tryPush({ op: 'XNOR', left: { op: 'LIT', varIdx: v, neg: false }, right: invGTree });
+          }
+        }
+
+        // 6. Majority / Full-Adder Carry factored forms: (a&b) | ((a^b)&c)
+        if (nVars >= 3) {
+          for (let i = 0; i < nVars; i++) {
+            for (let j = i + 1; j < nVars; j++) {
+              for (let k = 0; k < nVars; k++) {
+                if (k === i || k === j) continue;
+                const majMask = (varMasks[i] & varMasks[j]) | ((varMasks[i] ^ varMasks[j]) & varMasks[k]);
+                if (targetMask === majMask) {
+                  tryPush({
+                    op: 'OR',
+                    left: { op: 'AND', left: { op: 'LIT', varIdx: i, neg: false }, right: { op: 'LIT', varIdx: j, neg: false } },
+                    right: {
+                      op: 'AND',
+                      left: { op: 'XOR', left: { op: 'LIT', varIdx: i, neg: false }, right: { op: 'LIT', varIdx: j, neg: false } },
+                      right: { op: 'LIT', varIdx: k, neg: false }
+                    }
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        // 7. Standard SOP & POS candidates (respecting 2-input vs multi-input constraint)
+        const baseOrder = tieForm === 'pos' ? ['pos', 'sop'] : ['sop', 'pos'];
+        for (const f of baseOrder) {
+          if (allowMultiIn) tryPush(buildMinExprTree(outObj, varNames, 'sop', f));
+          tryPush(buildMinExprTree(outObj, varNames, 'sop2', f));
+        }
+
+        // Keep top compact candidates per output (up to 6) while preserving XOR-sharing candidates
+        cands.sort((a, b) => {
+          const sa = countForestStats([a], null, true);
+          const sb = countForestStats([b], null, true);
+          return (sa.gates * 1000 + sa.pins) - (sb.gates * 1000 + sb.pins);
+        });
+        return cands.slice(0, 6);
+      }
+
+      // Build the minimized forest for all outputs (shared CSE when mode is 'opt' or 'opt2')
+      function buildMinimizedForest(a, mode, form) {
+        const enableShare = mode === 'opt' || mode === 'opt2';
+        const needInv = new Set();
+
+        if (!enableShare) {
+          const trees = a.outputs.map(o => ({
+            outObj: o,
+            tree: normalizeMax4(buildMinExprTree(o, a.varNames, mode, form))
+          }));
+          const stats = countForestStats(trees.map(x => x.tree), needInv, false);
+          return { trees, needInv, totalGates: stats.gates, enableShare: false };
+        }
+
+        const allowMultiIn = mode === 'opt';
+        const candLists = a.outputs.map(o => buildOptimalCandidates(o, a.varNames, allowMultiIn, form));
+
+        // Check total Cartesian combinations for exact joint minimization
+        let totalCombos = 1;
+        for (const list of candLists) {
+          totalCombos *= Math.max(1, list.length);
+          if (totalCombos > 96) break;
+        }
+
+        let bestTrees = null;
+
+        if (totalCombos <= 96) {
+          let bestScore = Infinity;
+          const cur = [];
+          function search(idx) {
+            if (idx === candLists.length) {
+              const st = countForestStats(cur, null, true);
+              const score = st.gates * 1000 + st.pins;
+              if (score < bestScore) {
+                bestScore = score;
+                bestTrees = [...cur];
+              }
+              return;
+            }
+            for (const c of candLists[idx]) {
+              cur.push(c);
+              search(idx + 1);
+              cur.pop();
+            }
+          }
+          search(0);
+        } else {
+          // Fast greedy CSE selection + 1 coordinate-descent pass for larger multi-output circuits (e.g. 7-SEG)
+          bestTrees = candLists.map(list => list[0]);
+          for (let pass = 0; pass < 2; pass++) {
+            for (let oi = 0; oi < candLists.length; oi++) {
+              let bestC = bestTrees[oi];
+              let bestScore = Infinity;
+              for (const c of candLists[oi]) {
+                bestTrees[oi] = c;
+                const st = countForestStats(bestTrees, null, true);
+                const score = st.gates * 1000 + st.pins;
+                if (score < bestScore) {
+                  bestScore = score;
+                  bestC = c;
+                }
+              }
+              bestTrees[oi] = bestC;
+            }
+          }
+        }
+
+        const trees = a.outputs.map((o, idx) => ({ outObj: o, tree: bestTrees[idx] }));
+        const stats = countForestStats(bestTrees, needInv, true);
+        return { trees, needInv, totalGates: stats.gates, enableShare: true };
+      }
+
       function renderMinimizedPanel() {
         const a = state.analysis;
         const host = document.getElementById('minTabHost');
@@ -3225,64 +3646,93 @@
 
         const mode = state.implMode;
         const form = state.minForm;
-        const needInv = new Set();
-        let totalMinGates = 0;
-        const trees = a.outputs.map(o => {
-          const tree = normalizeMax4(buildMinExprTree(o, a.varNames, mode, form));
-          totalMinGates += countGatesInMinTree(tree, needInv);
-          return { outObj: o, tree };
-        });
-        totalMinGates += needInv.size;
+        const forest = buildMinimizedForest(a, mode, form);
+        const { trees, needInv, totalGates: totalMinGates, enableShare } = forest;
 
         if (badge) badge.textContent = `${totalMinGates} gate${totalMinGates === 1 ? '' : 's'}`;
-        renderMinimizedPreviewSvg(a, trees, needInv);
+        renderMinimizedPreviewSvg(a, trees, needInv, enableShare);
 
+        const topSel = document.getElementById('implModeSelect');
+        if (topSel && topSel.value !== mode) topSel.value = mode;
+
+        const isFormApplicable = mode === 'sop2' || mode === 'sop';
+        const viewFormLabel = document.getElementById('minViewFormLabel');
+        const viewFormSeg = document.getElementById('minViewFormSeg');
         const viewSopBtn = document.getElementById('btnMinViewSop');
         const viewPosBtn = document.getElementById('btnMinViewPos');
-        if (viewSopBtn) viewSopBtn.classList.toggle('active', form === 'sop');
-        if (viewPosBtn) viewPosBtn.classList.toggle('active', form === 'pos');
+        if (viewFormLabel) viewFormLabel.style.opacity = isFormApplicable ? '1' : '0.45';
+        if (viewFormSeg) {
+          viewFormSeg.classList.toggle('disabled-seg', !isFormApplicable);
+          viewFormSeg.title = isFormApplicable
+            ? 'Switch between Sum of Products (SOP) and Product of Sums (POS)'
+            : 'SOP / POS switch applies to 2-Input and 2-4 Input (SOP / POS) gate styles';
+        }
+        if (viewSopBtn) {
+          viewSopBtn.classList.toggle('active', form === 'sop');
+          viewSopBtn.disabled = !isFormApplicable;
+        }
+        if (viewPosBtn) {
+          viewPosBtn.classList.toggle('active', form === 'pos');
+          viewPosBtn.disabled = !isFormApplicable;
+        }
 
         if (!host) return;
         const styleNames = {
+          opt: 'Minimized (Fewest Gates)',
+          opt2: 'Minimized (2-Input Only)',
           sop2: `2-Input ${form.toUpperCase()} Gates`,
-          sop: `Standard ${form.toUpperCase()} (2–4 Input Gates)`,
+          sop: `2-4 Input Gates (${form.toUpperCase()})`,
           nand: 'NAND Gates Only',
           nor: 'NOR Gates Only'
         };
 
-        const saved = state.appMode === 'circuit' ? (a.drawnGateCount - totalMinGates) : 0;
+        const saved = a.drawnGateCount - totalMinGates;
         const compareHtml = state.appMode === 'circuit'
-          ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div style="padding:10px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border-color);text-align:center;">
-                <div style="font-size:10.5px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Board Gates</div>
-                <div class="mono" style="font-size:20px;font-weight:800;margin-top:2px;">${a.drawnGateCount}</div>
-              </div>
-              <div style="padding:10px;border-radius:8px;background:var(--wire-1-bg);border:1px solid rgba(4,120,87,0.3);text-align:center;">
-                <div style="font-size:10.5px;font-weight:700;color:var(--wire-1);text-transform:uppercase;">Minimized Gates</div>
-                <div class="mono" style="font-size:20px;font-weight:800;color:var(--wire-1);margin-top:2px;">${totalMinGates}</div>
-              </div>
-            </div>
-            ${saved > 0 ? `<div style="font-size:11.5px;font-weight:700;color:var(--wire-1);text-align:center;">Saves ${saved} gate${saved === 1 ? '' : 's'} using ${esc(styleNames[mode])}</div>` : ''}`
-          : '';
+          ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);font-size:12px;">
+              <span>Board: <strong class="mono">${a.drawnGateCount}</strong> gate${a.drawnGateCount === 1 ? '' : 's'} → ${esc(styleNames[mode])}: <strong class="mono" style="color:var(--accent);">${totalMinGates}</strong> gate${totalMinGates === 1 ? '' : 's'}</span>
+              <span class="mono" style="font-size:11px;font-weight:700;color:${saved > 0 ? 'var(--wire-1)' : 'var(--text-muted)'};">
+                ${saved > 0 ? `−${saved} gate${saved === 1 ? '' : 's'}` : 'Optimal'}
+              </span>
+            </div>`
+          : `<div style="padding:8px 10px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);font-size:12px;">
+              ${esc(styleNames[mode])}: <strong class="mono" style="color:var(--accent);">${totalMinGates}</strong> gate${totalMinGates === 1 ? '' : 's'}
+            </div>`;
+
+        const buildBtnLabel = mode === 'opt'
+          ? 'Build Minimized → Board'
+          : (mode === 'opt2'
+            ? 'Build 2-Input → Board'
+            : (mode === 'nand'
+              ? 'Build NAND → Board'
+              : (mode === 'nor'
+                ? 'Build NOR → Board'
+                : `Build ${form.toUpperCase()} → Board`)));
 
         const eqRows = a.outputs.map(o => `
-          <div style="padding:8px 10px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:4px;">
-            <div class="mono" style="font-size:${form === 'sop' ? '12px' : '11.5px'};font-weight:${form === 'sop' ? '800' : '600'};color:${form === 'sop' ? 'var(--accent)' : 'var(--text-secondary)'};">${esc(o.label)} (SOP) = <span style="color:${form === 'sop' ? 'var(--text-primary)' : 'var(--text-secondary)'};">${esc(o.sopEq)}</span></div>
-            <div class="mono" style="font-size:${form === 'pos' ? '12px' : '11.5px'};font-weight:${form === 'pos' ? '800' : '600'};color:${form === 'pos' ? 'var(--accent)' : 'var(--text-secondary)'};">${esc(o.label)} (POS) = <span style="color:${form === 'pos' ? 'var(--text-primary)' : 'var(--text-secondary)'};">${esc(o.posEq)}</span></div>
-          </div>`).join('');
+          <div style="display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);">
+            <div class="mono" style="font-size:12px;font-weight:700;color:var(--text-primary);">
+              <span style="color:var(--accent);">${esc(o.label)}</span> = ${esc(form === 'pos' ? o.posEq : o.sopEq)}
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--text-muted);">
+              ${form === 'pos' ? `SOP: ${esc(o.sopEq)}` : `POS: ${esc(o.posEq)}`}
+            </div>
+          </div>
+        `).join('');
 
         host.innerHTML = `
           <div class="card" style="display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <strong style="font-size:12.5px;">Hardware Minimization</strong>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <div class="segmented" title="Choose SOP or POS form to build the minimized circuit">
-                  <button id="btnMinTabSop" class="seg-btn mono ${form === 'sop' ? 'active' : ''}">SOP</button>
-                  <button id="btnMinTabPos" class="seg-btn mono ${form === 'pos' ? 'active' : ''}">POS</button>
+                <div class="segmented ${isFormApplicable ? '' : 'disabled-seg'}" title="${isFormApplicable ? 'Choose SOP or POS form to build the minimized circuit' : 'SOP / POS switch applies to 2-Input and 2-4 Input (SOP / POS) gate styles'}">
+                  <button id="btnMinTabSop" class="seg-btn mono ${form === 'sop' ? 'active' : ''}" ${isFormApplicable ? '' : 'disabled'}>SOP</button>
+                  <button id="btnMinTabPos" class="seg-btn mono ${form === 'pos' ? 'active' : ''}" ${isFormApplicable ? '' : 'disabled'}>POS</button>
                 </div>
                 <select id="minTabStyleSelect" class="select-ui" style="font-size:11.5px;padding:4px 8px;">
-                  <option value="sop2" ${mode === 'sop2' ? 'selected' : ''}>2-Input Gates (Default)</option>
-                  <option value="sop" ${mode === 'sop' ? 'selected' : ''}>Standard (2–4 Input)</option>
+                  <option value="opt" ${mode === 'opt' ? 'selected' : ''}>Minimized (Fewest Gates)</option>
+                  <option value="opt2" ${mode === 'opt2' ? 'selected' : ''}>Minimized (2-Input Only)</option>
+                  <option value="sop2" ${mode === 'sop2' ? 'selected' : ''}>2-Input Gates (SOP / POS)</option>
+                  <option value="sop" ${mode === 'sop' ? 'selected' : ''}>2-4 Input Gates (SOP / POS)</option>
                   <option value="nand" ${mode === 'nand' ? 'selected' : ''}>NAND Gates Only</option>
                   <option value="nor" ${mode === 'nor' ? 'selected' : ''}>NOR Gates Only</option>
                 </select>
@@ -3291,7 +3741,7 @@
             ${compareHtml}
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button id="btnViewMinBoard" class="btn btn-sm btn-primary" style="flex:1;">View Minimized Schematic</button>
-              <button id="btnBuildMinFromTab" class="btn btn-sm btn-success" style="flex:1;">Build ${form.toUpperCase()} Circuit → Board</button>
+              <button id="btnBuildMinFromTab" class="btn btn-sm btn-success" style="flex:1;">${esc(buildBtnLabel)}</button>
             </div>
           </div>
 
@@ -3300,13 +3750,14 @@
             ${eqRows}
           </div>`;
 
-        document.getElementById('btnMinTabSop').addEventListener('click', () => setMinForm('sop'));
-        document.getElementById('btnMinTabPos').addEventListener('click', () => setMinForm('pos'));
+        document.getElementById('btnMinTabSop').addEventListener('click', () => { if (isFormApplicable) setMinForm('sop'); });
+        document.getElementById('btnMinTabPos').addEventListener('click', () => { if (isFormApplicable) setMinForm('pos'); });
         document.getElementById('minTabStyleSelect').addEventListener('change', (e) => {
           state.implMode = e.target.value;
-          const topSel = document.getElementById('implModeSelect');
-          if (topSel) topSel.value = state.implMode;
+          const topSelEl = document.getElementById('implModeSelect');
+          if (topSelEl) topSelEl.value = state.implMode;
           renderMinimizedPanel();
+          renderVhdlPanel();
           if (state.leftTab === 'min') requestAnimationFrame(fitMin);
         });
         document.getElementById('btnViewMinBoard').addEventListener('click', () => switchLeftTab('min'));
@@ -3314,41 +3765,44 @@
       }
 
       function setMinForm(form) {
+        if (state.implMode !== 'sop2' && state.implMode !== 'sop') return;
         state.minForm = form === 'pos' ? 'pos' : 'sop';
         renderMinimizedPanel();
+        renderVhdlPanel();
         if (state.leftTab === 'min') requestAnimationFrame(fitMin);
       }
 
       // Render a crisp textbook-style CAD schematic of the minimized circuit with vertical input/complement bus rails
-      function renderMinimizedPreviewSvg(a, trees, needInv) {
+      function renderMinimizedPreviewSvg(a, trees, needInv, enableShare = false) {
         const svgEl = document.getElementById('minPreviewSvg');
         if (!svgEl) return;
 
         const railTopY = 56;
         const invRowY = 92;
         const rails = new Map();
-        let curRailX = 48;
+        let curRailX = 52;
 
         a.varNames.forEach((v, idx) => {
-          rails.set(`${idx}_0`, { x: curRailX, varIdx: idx, neg: false });
-          curRailX += 34;
+          rails.set(`${idx}_0`, { x: curRailX, varIdx: idx, neg: false, key: `${idx}_0` });
+          curRailX += 38;
           if (needInv.has(idx)) {
-            rails.set(`${idx}_1`, { x: curRailX, varIdx: idx, neg: true });
-            curRailX += 36;
+            rails.set(`${idx}_1`, { x: curRailX, varIdx: idx, neg: true, key: `${idx}_1` });
+            curRailX += 40;
           } else {
-            curRailX += 10;
+            curRailX += 12;
           }
         });
 
-        const firstGateX = Math.max(170, curRailX + 54);
-        const colStepX = 165;
+        const firstGateX = Math.max(180, curRailX + 60);
+        const colStepX = 220;
         const pNodes = [];
         const busTaps = [];
         const gateWires = [];
+        const placedByKey = enableShare ? new Map() : null;
         let nextPid = 1;
 
-        function addPNode(type, x, y, label, inCount = 2) {
-          const nd = { id: nextPid++, type, x, y, label: label || type, inCount };
+        function addPNode(type, x, y, label, inCount = 2, col = 0) {
+          const nd = { id: nextPid++, type, x, y, label: label || type, inCount, col };
           pNodes.push(nd);
           return nd;
         }
@@ -3368,8 +3822,8 @@
         const colYs = new Map();
         function allocPY(col, targetY, h = 52) {
           const used = colYs.get(col) || [];
-          let y = Math.max(invRowY + 42, Math.round(targetY / 10) * 10);
-          while (used.some(u => !(y + h + 18 <= u.y || y >= u.y + u.h + 18))) {
+          let y = Math.max(invRowY + 46, Math.round(targetY / 10) * 10);
+          while (used.some(u => !(y + h + 28 <= u.y || y >= u.y + u.h + 28))) {
             y += 20;
           }
           used.push({ y, h });
@@ -3377,7 +3831,7 @@
           return y;
         }
 
-        let nextTermY = invRowY + 46;
+        let nextTermY = invRowY + 50;
 
         function placeP(n) {
           if (n.op === 'LIT') {
@@ -3386,9 +3840,14 @@
           }
           if (n.op === 'CONST') {
             const y = allocPY(0, nextTermY, 42);
-            nextTermY = Math.max(nextTermY, y + 66);
-            const nd = addPNode('CONST', firstGateX, y, String(n.val), 0);
+            nextTermY = Math.max(nextTermY, y + 74);
+            const nd = addPNode('CONST', firstGateX, y, String(n.val), 0, 0);
             return { kind: 'node', node: nd, y };
+          }
+
+          if (placedByKey) {
+            const k = exprKey(n);
+            if (placedByKey.has(k)) return placedByKey.get(k);
           }
 
           const col = treeDepth(n) - 1;
@@ -3399,15 +3858,17 @@
             const gType = n.op === 'NAND_INV' ? 'NAND' : 'NOR';
             const gDims = getNodeDims({ type: gType, inCount: 2 });
             const y = allocPY(col, ch.y, gDims.h);
-            const g = addPNode(gType, gx, y, gType, 2);
+            const g = addPNode(gType, gx, y, gType, 2, col);
             if (ch.kind === 'rail') {
-              busTaps.push({ railX: ch.rail.x, toNode: g, toPin: 0 });
-              busTaps.push({ railX: ch.rail.x, toNode: g, toPin: 1 });
+              busTaps.push({ railKey: ch.rail.key, railX: ch.rail.x, toNode: g, toPin: 0 });
+              busTaps.push({ railKey: ch.rail.key, railX: ch.rail.x, toNode: g, toPin: 1 });
             } else {
               gateWires.push({ fromNode: ch.node, toNode: g, toPin: 0 });
               gateWires.push({ fromNode: ch.node, toNode: g, toPin: 1 });
             }
-            return { kind: 'node', node: g, y };
+            const res = { kind: 'node', node: g, y };
+            if (placedByKey) placedByKey.set(exprKey(n), res);
+            return res;
           }
 
           if (n.args) {
@@ -3418,16 +3879,18 @@
               : nextTermY;
             const gDims = getNodeDims({ type: n.op, inCount: children.length });
             const y = allocPY(col, baseY, gDims.h);
-            if (!nodeChildren.length) nextTermY = Math.max(nextTermY, y + gDims.h + 22);
-            const g = addPNode(n.op, gx, y, n.op, children.length);
+            if (!nodeChildren.length) nextTermY = Math.max(nextTermY, y + gDims.h + 28);
+            const g = addPNode(n.op, gx, y, n.op, children.length, col);
             children.forEach((ch, idx) => {
               if (ch.kind === 'rail') {
-                busTaps.push({ railX: ch.rail.x, toNode: g, toPin: idx });
+                busTaps.push({ railKey: ch.rail.key, railX: ch.rail.x, toNode: g, toPin: idx });
               } else {
                 gateWires.push({ fromNode: ch.node, toNode: g, toPin: idx });
               }
             });
-            return { kind: 'node', node: g, y };
+            const res = { kind: 'node', node: g, y };
+            if (placedByKey) placedByKey.set(exprKey(n), res);
+            return res;
           }
 
           const L = placeP(n.left);
@@ -3438,42 +3901,116 @@
             : nextTermY;
           const gDims = getNodeDims({ type: n.op, inCount: 2 });
           const y = allocPY(col, baseY, gDims.h);
-          if (!nodeKids.length) nextTermY = Math.max(nextTermY, y + gDims.h + 22);
-          const g = addPNode(n.op, gx, y, n.op, 2);
+          if (!nodeKids.length) nextTermY = Math.max(nextTermY, y + gDims.h + 28);
+          const g = addPNode(n.op, gx, y, n.op, 2, col);
           const ordered = (L.kind === 'node' && R.kind === 'node' && L.y > R.y) ? [R, L] : [L, R];
           ordered.forEach((ch, idx) => {
             if (ch.kind === 'rail') {
-              busTaps.push({ railX: ch.rail.x, toNode: g, toPin: idx });
+              busTaps.push({ railKey: ch.rail.key, railX: ch.rail.x, toNode: g, toPin: idx });
             } else {
               gateWires.push({ fromNode: ch.node, toNode: g, toPin: idx });
             }
           });
-          return { kind: 'node', node: g, y };
+          const res = { kind: 'node', node: g, y };
+          if (placedByKey) placedByKey.set(exprKey(n), res);
+          return res;
         }
 
-        const outX = firstGateX + maxDepth * colStepX + 26;
-        let nextOutY = invRowY + 46;
+        const outX = firstGateX + maxDepth * colStepX + 20;
+        let nextOutY = invRowY + 50;
         for (const item of trees) {
           const drv = placeP(item.tree);
           const oy = Math.max(nextOutY, drv.kind === 'node' ? drv.y + 5 : nextOutY);
-          nextOutY = oy + 68;
-          const outNode = addPNode('OUTPUT', outX, oy, item.outObj.label, 1);
+          nextOutY = oy + 78;
+          const outNode = addPNode('OUTPUT', outX, oy, item.outObj.label, 1, maxDepth);
           if (drv.kind === 'rail') {
-            busTaps.push({ railX: drv.rail.x, toNode: outNode, toPin: 0 });
+            busTaps.push({ railKey: drv.rail.key, railX: drv.rail.x, toNode: outNode, toPin: 0 });
           } else {
             gateWires.push({ fromNode: drv.node, toNode: outNode, toPin: 0 });
           }
         }
 
         // Compute canvas bounds & bottom of vertical bus rails
-        let maxX = outX + 140;
+        let maxX = outX + 145;
         let maxY = 260;
         for (const n of pNodes) {
           const d = getNodeDims(n);
-          maxX = Math.max(maxX, n.x + d.w + 50);
-          maxY = Math.max(maxY, n.y + d.h + 44);
+          maxX = Math.max(maxX, n.x + d.w + 54);
+          maxY = Math.max(maxY, n.y + d.h + 48);
         }
         const railBottomY = maxY - 24;
+
+        // Precompute non-overlapping vertical routing channels per destination column
+        const wiresByDestCol = new Map();
+        gateWires.forEach((w, idx) => {
+          const p1 = getPinPos(w.fromNode, true, 0);
+          const p2 = getPinPos(w.toNode, false, w.toPin);
+          const destCol = w.toNode.col;
+          if (!wiresByDestCol.has(destCol)) wiresByDestCol.set(destCol, []);
+          wiresByDestCol.get(destCol).push({ w, idx, p1, p2 });
+        });
+
+        const wireTurnX = new Map();
+        for (const [destCol, group] of wiresByDestCol.entries()) {
+          // Sort wires top-to-bottom to minimize crossings
+          group.sort((u, v) => (u.p1.y + u.p2.y) - (v.p1.y + v.p2.y) || u.p2.y - v.p2.y);
+          const destX = group[0].p2.x;
+          const maxLeft = Math.max(...group.map(g => g.p1.x)) + 16;
+          const rightBound = destX - 16;
+          const avail = Math.max(16, rightBound - maxLeft);
+          const count = group.length;
+          const step = count > 1 ? Math.min(12, avail / (count - 1)) : 0;
+          const startX = rightBound - step * (count - 1);
+          group.forEach((item, rank) => {
+            wireTurnX.set(item.idx, Math.round(startX + rank * step));
+          });
+        }
+
+        // Count fan-out per source node so multi-branch outputs show crisp junction dots
+        const srcFanoutCount = new Map();
+        for (const w of gateWires) {
+          srcFanoutCount.set(w.fromNode.id, (srcFanoutCount.get(w.fromNode.id) || 0) + 1);
+        }
+
+        // Precompute upstream dependency cones for every node (for hover-to-trace highlighting)
+        const incomingWiresByNode = new Map();
+        gateWires.forEach((w, idx) => {
+          if (!incomingWiresByNode.has(w.toNode.id)) incomingWiresByNode.set(w.toNode.id, []);
+          incomingWiresByNode.get(w.toNode.id).push({ idx, fromId: w.fromNode.id });
+        });
+        const incomingTapsByNode = new Map();
+        busTaps.forEach((tap, idx) => {
+          if (!incomingTapsByNode.has(tap.toNode.id)) incomingTapsByNode.set(tap.toNode.id, []);
+          incomingTapsByNode.get(tap.toNode.id).push({ idx, railKey: tap.railKey });
+        });
+
+        const upstreamCones = new Map();
+        for (const startNode of pNodes) {
+          const upNodes = new Set([startNode.id]);
+          const upWires = new Set();
+          const upTaps = new Set();
+          const upRails = new Set();
+          const stack = [startNode.id];
+
+          while (stack.length) {
+            const curId = stack.pop();
+            for (const item of (incomingWiresByNode.get(curId) || [])) {
+              upWires.add(item.idx);
+              if (!upNodes.has(item.fromId)) {
+                upNodes.add(item.fromId);
+                stack.push(item.fromId);
+              }
+            }
+            for (const tap of (incomingTapsByNode.get(curId) || [])) {
+              upTaps.add(tap.idx);
+              upRails.add(tap.railKey);
+              if (tap.railKey.endsWith('_1')) {
+                upRails.add(tap.railKey.replace('_1', '_0'));
+              }
+            }
+          }
+          upstreamCones.set(startNode.id, { upNodes, upWires, upTaps, upRails });
+        }
 
         let svg = '';
 
@@ -3483,56 +4020,137 @@
           const invRail = rails.get(`${idx}_1`);
 
           // Input label badge at top of vertical rail
-          svg += `<rect x="${mainRail.x - 14}" y="18" width="28" height="28" rx="6" fill="var(--gate-fill)" stroke="var(--accent)" stroke-width="2"/>`;
-          svg += `<text x="${mainRail.x}" y="37" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="var(--accent)">${esc(v)}</text>`;
-          svg += `<line x1="${mainRail.x}" y1="46" x2="${mainRail.x}" y2="${railBottomY}" stroke="var(--accent)" stroke-width="2"/>`;
+          svg += `<g class="min-el min-rail" data-rail="${idx}_0">
+            <rect x="${mainRail.x - 14}" y="18" width="28" height="28" rx="6" fill="var(--gate-fill)" stroke="var(--accent)" stroke-width="2"/>
+            <text x="${mainRail.x}" y="37" text-anchor="middle" font-family="monospace" font-size="13.5" font-weight="800" fill="var(--accent)">${esc(v)}</text>
+            <line x1="${mainRail.x}" y1="46" x2="${mainRail.x}" y2="${railBottomY}" stroke="var(--accent)" stroke-width="2"/>
+          </g>`;
 
           if (invRail) {
             // Horizontal tap from main rail into a compact textbook inverter triangle + bubble feeding the inverted rail
-            svg += `<circle cx="${mainRail.x}" cy="${railTopY + 12}" r="3.2" fill="var(--accent)"/>`;
-            svg += `<path d="M ${mainRail.x} ${railTopY + 12} L ${invRail.x} ${railTopY + 12} L ${invRail.x} ${invRowY - 12}" fill="none" stroke="var(--accent)" stroke-width="1.8"/>`;
-            svg += `<polygon points="${invRail.x - 10},${invRowY - 12} ${invRail.x + 10},${invRowY - 12} ${invRail.x},${invRowY + 8}" fill="var(--gate-fill)" stroke="var(--gate-stroke)" stroke-width="1.8" stroke-linejoin="round"/>`;
-            svg += `<circle cx="${invRail.x}" cy="${invRowY + 11.5}" r="3.5" fill="var(--gate-fill)" stroke="var(--gate-stroke)" stroke-width="1.8"/>`;
-            svg += `<line x1="${invRail.x}" y1="${invRowY + 15}" x2="${invRail.x}" y2="${railBottomY}" stroke="var(--wire-0)" stroke-width="1.9"/>`;
-            svg += `<text x="${invRail.x}" y="37" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="var(--text-secondary)">${esc(v)}'</text>`;
+            svg += `<g class="min-el min-rail" data-rail="${idx}_1">
+              <circle cx="${mainRail.x}" cy="${railTopY + 12}" r="3.2" fill="var(--accent)"/>
+              <path d="M ${mainRail.x} ${railTopY + 12} L ${invRail.x} ${railTopY + 12} L ${invRail.x} ${invRowY - 12}" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+              <polygon points="${invRail.x - 10},${invRowY - 12} ${invRail.x + 10},${invRowY - 12} ${invRail.x},${invRowY + 8}" fill="var(--gate-fill)" stroke="var(--gate-stroke)" stroke-width="1.8" stroke-linejoin="round"/>
+              <circle cx="${invRail.x}" cy="${invRowY + 11.5}" r="3.5" fill="var(--gate-fill)" stroke="var(--gate-stroke)" stroke-width="1.8"/>
+              <line x1="${invRail.x}" y1="${invRowY + 15}" x2="${invRail.x}" y2="${railBottomY}" stroke="var(--wire-0)" stroke-width="1.9"/>
+              <text x="${invRail.x}" y="37" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="var(--text-secondary)">${esc(v)}'</text>
+            </g>`;
           }
         });
 
         // Draw straight horizontal bus taps with crisp textbook solder dots
-        for (const tap of busTaps) {
+        busTaps.forEach((tap, idx) => {
           const p2 = getPinPos(tap.toNode, false, tap.toPin);
-          svg += `<line x1="${tap.railX}" y1="${p2.y}" x2="${p2.x}" y2="${p2.y}" stroke="var(--gate-stroke)" stroke-width="1.9"/>`;
-          svg += `<circle cx="${tap.railX}" cy="${p2.y}" r="3.4" fill="var(--gate-stroke)"/>`;
-        }
+          svg += `<g class="min-el min-tap" data-tap-idx="${idx}">
+            <line class="min-tap-line" x1="${tap.railX}" y1="${p2.y}" x2="${p2.x}" y2="${p2.y}" stroke="var(--gate-stroke)" stroke-width="1.9"/>
+            <circle class="min-tap-dot" cx="${tap.railX}" cy="${p2.y}" r="3.4" fill="var(--gate-stroke)"/>
+          </g>`;
+        });
 
-        // Draw inter-stage orthogonal wires with clean channel offsets
+        // Draw inter-stage orthogonal wires using dedicated per-corridor vertical channels
         gateWires.forEach((w, idx) => {
           const p1 = getPinPos(w.fromNode, true, 0);
           const p2 = getPinPos(w.toNode, false, w.toPin);
-          const lane = ((idx % 5) - 2) * 8;
-          svg += `<path d="${computeOrthogonalPath(p1, p2, lane)}" fill="none" stroke="var(--gate-stroke)" stroke-width="2" stroke-linejoin="round"/>`;
+          const midX = wireTurnX.get(idx) ?? Math.round((p1.x + p2.x) / 2);
+          const d = `M ${p1.x} ${p1.y} L ${midX} ${p1.y} L ${midX} ${p2.y} L ${p2.x} ${p2.y}`;
+          const hasFanout = (srcFanoutCount.get(w.fromNode.id) || 0) >= 2;
+          svg += `<g class="min-el min-wire" data-wire-idx="${idx}">
+            <path class="min-wire-path" d="${d}" fill="none" stroke="var(--gate-stroke)" stroke-width="2" stroke-linejoin="round"/>
+            ${hasFanout ? `<circle class="min-wire-dot" cx="${midX}" cy="${p1.y}" r="3.1" fill="var(--gate-stroke)"/>` : ''}
+          </g>`;
         });
 
         // Draw all gates, constants, and outputs
         for (const n of pNodes) {
           const d = getNodeDims(n);
           if (n.type === 'OUTPUT' || n.type === 'CONST') {
-            svg += `<g transform="translate(${n.x},${n.y})">
+            svg += `<g class="min-el min-node" data-node-id="${n.id}" transform="translate(${n.x},${n.y})" style="cursor:pointer;pointer-events:all;">
               <rect width="${d.w}" height="${d.h}" rx="7" fill="var(--gate-fill)" stroke="${n.type === 'OUTPUT' ? 'var(--wire-1)' : 'var(--accent)'}" stroke-width="2"/>
               <text x="${d.w / 2}" y="${d.h / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="var(--gate-text)">${esc(n.label)}</text>
             </g>`;
           } else {
-            svg += `<g transform="translate(${n.x},${n.y})">${gateShapeSvg(n.type, d.w, d.h, getNodeInCount(n))}</g>`;
+            svg += `<g class="min-el min-node" data-node-id="${n.id}" transform="translate(${n.x},${n.y})" style="cursor:pointer;pointer-events:all;">
+              <rect x="0" y="0" width="${d.w}" height="${d.h}" fill="transparent" pointer-events="all"/>
+              ${gateShapeSvg(n.type, d.w, d.h, getNodeInCount(n))}
+            </g>`;
           }
         }
 
         svgEl.setAttribute('width', maxX);
         svgEl.setAttribute('height', maxY);
         svgEl.innerHTML = svg;
+
+        // Interactive hover-to-trace upstream fan-in cone
+        const allRails = Array.from(svgEl.querySelectorAll('.min-rail'));
+        const allTaps = Array.from(svgEl.querySelectorAll('.min-tap'));
+        const allWires = Array.from(svgEl.querySelectorAll('.min-wire'));
+        const allNodes = Array.from(svgEl.querySelectorAll('.min-node'));
+
+        const clearTrace = () => {
+          allRails.forEach(el => { el.style.opacity = '1'; });
+          allTaps.forEach(el => {
+            el.style.opacity = '1';
+            const ln = el.querySelector('.min-tap-line');
+            const dt = el.querySelector('.min-tap-dot');
+            if (ln) { ln.setAttribute('stroke', 'var(--gate-stroke)'); ln.setAttribute('stroke-width', '1.9'); }
+            if (dt) { dt.setAttribute('fill', 'var(--gate-stroke)'); }
+          });
+          allWires.forEach(el => {
+            el.style.opacity = '1';
+            const pt = el.querySelector('.min-wire-path');
+            const dt = el.querySelector('.min-wire-dot');
+            if (pt) { pt.setAttribute('stroke', 'var(--gate-stroke)'); pt.setAttribute('stroke-width', '2'); }
+            if (dt) { dt.setAttribute('fill', 'var(--gate-stroke)'); }
+          });
+          allNodes.forEach(el => { el.style.opacity = '1'; });
+        };
+
+        allNodes.forEach(nodeEl => {
+          const nid = Number(nodeEl.dataset.nodeId);
+          nodeEl.addEventListener('mouseenter', () => {
+            const cone = upstreamCones.get(nid);
+            if (!cone) return;
+            allRails.forEach(el => {
+              el.style.opacity = cone.upRails.has(el.dataset.rail) ? '1' : '0.16';
+            });
+            allTaps.forEach(el => {
+              const hot = cone.upTaps.has(Number(el.dataset.tapIdx));
+              el.style.opacity = hot ? '1' : '0.14';
+              const ln = el.querySelector('.min-tap-line');
+              const dt = el.querySelector('.min-tap-dot');
+              if (ln) {
+                ln.setAttribute('stroke', hot ? 'var(--accent)' : 'var(--gate-stroke)');
+                ln.setAttribute('stroke-width', hot ? '2.6' : '1.9');
+              }
+              if (dt) {
+                dt.setAttribute('fill', hot ? 'var(--accent)' : 'var(--gate-stroke)');
+              }
+            });
+            allWires.forEach(el => {
+              const hot = cone.upWires.has(Number(el.dataset.wireIdx));
+              el.style.opacity = hot ? '1' : '0.14';
+              const pt = el.querySelector('.min-wire-path');
+              const dt = el.querySelector('.min-wire-dot');
+              if (pt) {
+                pt.setAttribute('stroke', hot ? 'var(--accent)' : 'var(--gate-stroke)');
+                pt.setAttribute('stroke-width', hot ? '2.7' : '2');
+              }
+              if (dt) {
+                dt.setAttribute('fill', hot ? 'var(--accent)' : 'var(--gate-stroke)');
+              }
+            });
+            allNodes.forEach(el => {
+              el.style.opacity = cone.upNodes.has(Number(el.dataset.nodeId)) ? '1' : '0.16';
+            });
+          });
+          nodeEl.addEventListener('mouseleave', clearTrace);
+        });
+        svgEl.onmouseleave = clearTrace;
       }
 
       // =======================================================================
-      // 12. VHDL & TESTBENCH GENERATOR
+      // 12. VHDL & TESTBENCH GENERATOR (DATAFLOW, BEHAVIORAL & STRUCTURAL)
       // =======================================================================
       function vhdlSafeId(raw, fallback) {
         let s = String(raw || '').replace(/[^a-zA-Z0-9_]/g, '_').replace(/^_+/, '');
@@ -3556,6 +4174,233 @@
         return terms.join(' or ');
       }
 
+      function qmToVhdlCond(qm, varIds) {
+        if (qm.isConst) return qm.constVal ? 'true' : 'false';
+        const terms = qm.implicants.map(imp => {
+          const lits = [];
+          for (let i = 0; i < imp.pattern.length; i++) {
+            const ch = imp.pattern[i];
+            if (ch === '-') continue;
+            lits.push(`${varIds[i]} = '${ch}'`);
+          }
+          if (lits.length === 0) return 'true';
+          if (lits.length === 1) return lits[0];
+          return `(${lits.join(' and ')})`;
+        });
+        return terms.join(' or ');
+      }
+
+      function getGateEntitySpec(type, nIn) {
+        const k = type === 'NOT' ? 1 : Math.max(2, Math.min(4, Number(nIn) || 2));
+        const name = type === 'NOT' ? 'INV_GATE' : `${type}${k}_GATE`;
+        const inPorts = ['A', 'B', 'C', 'D'].slice(0, k);
+        let expr = '';
+        if (type === 'NOT') expr = 'not A';
+        else if (type === 'AND') expr = inPorts.join(' and ');
+        else if (type === 'OR') expr = inPorts.join(' or ');
+        else if (type === 'NAND') expr = `not (${inPorts.join(' and ')})`;
+        else if (type === 'NOR') expr = `not (${inPorts.join(' or ')})`;
+        else if (type === 'XOR') expr = inPorts.join(' xor ');
+        else if (type === 'XNOR') expr = `not (${inPorts.join(' xor ')})`;
+        return { name, k, inPorts, expr };
+      }
+
+      function buildStructuralData(a, inIds, outIds) {
+        const usedSpecs = new Map();
+        const instances = [];
+        const internalSigs = [];
+        const directAssigns = [];
+        let sigIdx = 1;
+        let instIdx = 1;
+        let subtitle = '';
+        let emptyNote = '';
+
+        const allocSig = () => {
+          const s = `w${sigIdx++}`;
+          internalSigs.push(s);
+          return s;
+        };
+
+        const registerGate = (type, nIn, inSigs, outSig) => {
+          const spec = getGateEntitySpec(type, nIn);
+          if (!usedSpecs.has(spec.name)) usedSpecs.set(spec.name, spec);
+          instances.push({
+            inst: `U${instIdx++}`,
+            gateName: spec.name,
+            inPorts: spec.inPorts,
+            inSigs,
+            outSig
+          });
+        };
+
+        if (state.vhdlStructSource === 'board') {
+          const styleDesc = 'Board Circuit';
+          subtitle = `Structural (${styleDesc})`;
+
+          if (state.appMode === 'spec' && state.nodes.filter(n => n.type === 'OUTPUT' || n.type === '7SEG').length === 0) {
+            emptyNote = 'Board Circuit is empty in Custom Table/Equation mode. Switch Source to "Minimized" or click "Build Circuit".';
+            return { usedSpecs, instances, internalSigs, directAssigns, subtitle, emptyNote };
+          }
+
+          const inputNodes = state.nodes
+            .filter(n => n.type === 'INPUT')
+            .sort((x, y) => x.label.localeCompare(y.label) || x.y - y.y);
+          const nodeSig = new Map();
+          inputNodes.forEach((nd, i) => {
+            nodeSig.set(nd.id, inIds[i] || vhdlSafeId(nd.label, `in_${i}`));
+          });
+
+          const inWires = new Map();
+          for (const w of state.wires) {
+            if (!inWires.has(w.to)) inWires.set(w.to, new Map());
+            inWires.get(w.to).set(w.toPin, w.from);
+          }
+
+          const gateNodes = state.nodes
+            .filter(n => !['INPUT', 'OUTPUT', '7SEG'].includes(n.type))
+            .sort((x, y) => x.x - y.x || x.y - y.y);
+
+          for (const g of gateNodes) {
+            nodeSig.set(g.id, allocSig());
+          }
+
+          for (const g of gateNodes) {
+            const nIn = getNodeInCount(g);
+            const pinMap = inWires.get(g.id) || new Map();
+            const inSigs = [];
+            for (let p = 0; p < nIn; p++) {
+              const srcId = pinMap.get(p);
+              inSigs.push(srcId !== undefined && nodeSig.has(srcId) ? nodeSig.get(srcId) : "'0'");
+            }
+            registerGate(g.type, nIn, inSigs, nodeSig.get(g.id));
+          }
+
+          const outNodes = state.nodes
+            .filter(n => n.type === 'OUTPUT' || n.type === '7SEG')
+            .sort((x, y) => x.y - y.y || x.x - y.x);
+
+          let outCursor = 0;
+          for (const o of outNodes) {
+            const pinMap = inWires.get(o.id) || new Map();
+            if (o.type === 'OUTPUT') {
+              const portName = outIds[outCursor++] || vhdlSafeId(o.label, `out_${outCursor}`);
+              const srcId = pinMap.get(0);
+              const drv = srcId !== undefined && nodeSig.has(srcId) ? nodeSig.get(srcId) : "'0'";
+              directAssigns.push(`  ${portName} <= ${drv};`);
+            } else {
+              for (let p = 0; p < 7; p++) {
+                const portName = outIds[outCursor++] || `seg_${SEG7_PINS[p]}`;
+                const srcId = pinMap.get(p);
+                const drv = srcId !== undefined && nodeSig.has(srcId) ? nodeSig.get(srcId) : "'0'";
+                directAssigns.push(`  ${portName} <= ${drv};`);
+              }
+            }
+          }
+        } else {
+          // Default: Structural from Minimized Circuit
+          const styleNames = {
+            opt: 'Minimized (Fewest Gates)',
+            opt2: 'Minimized (2-Input Only)',
+            sop2: '2-Input Gates',
+            sop: '2-4 Input Gates (SOP / POS)',
+            nand: 'NAND Only',
+            nor: 'NOR Only'
+          };
+          subtitle = (state.implMode === 'opt' || state.implMode === 'opt2')
+            ? `Structural (${styleNames[state.implMode]})`
+            : `Structural (Minimized ${state.minForm.toUpperCase()} • ${styleNames[state.implMode] || '2-Input Gates'})`;
+
+          const forest = buildMinimizedForest(a, state.implMode, state.minForm);
+          const { trees, needInv, enableShare } = forest;
+
+          const invSigMap = new Map();
+          const invGateType = state.implMode === 'nand' ? 'NAND' : (state.implMode === 'nor' ? 'NOR' : 'NOT');
+          a.varNames.forEach((_, idx) => {
+            if (needInv.has(idx)) {
+              const s = allocSig();
+              invSigMap.set(idx, s);
+              if (invGateType === 'NOT') {
+                registerGate('NOT', 1, [inIds[idx]], s);
+              } else {
+                registerGate(invGateType, 2, [inIds[idx], inIds[idx]], s);
+              }
+            }
+          });
+
+          const sharedSigs = enableShare ? new Map() : null;
+
+          const emitNode = (n, targetOutPort = null) => {
+            if (!n || n.op === 'CONST') {
+              const lit = n && n.val ? "'1'" : "'0'";
+              if (targetOutPort) directAssigns.push(`  ${targetOutPort} <= ${lit};`);
+              return lit;
+            }
+            if (n.op === 'LIT') {
+              const sig = n.neg ? invSigMap.get(n.varIdx) : inIds[n.varIdx];
+              if (targetOutPort) directAssigns.push(`  ${targetOutPort} <= ${sig};`);
+              return sig;
+            }
+            if (sharedSigs) {
+              const k = exprKey(n);
+              if (sharedSigs.has(k)) {
+                const existing = sharedSigs.get(k);
+                if (targetOutPort) directAssigns.push(`  ${targetOutPort} <= ${existing};`);
+                return existing;
+              }
+            }
+            if (n.op === 'NAND_INV' || n.op === 'NOR_INV') {
+              const chSig = emitNode(n.arg, null);
+              const outSig = (!sharedSigs && targetOutPort) ? targetOutPort : allocSig();
+              const gType = n.op === 'NAND_INV' ? 'NAND' : 'NOR';
+              registerGate(gType, 2, [chSig, chSig], outSig);
+              if (sharedSigs) {
+                sharedSigs.set(exprKey(n), outSig);
+                if (targetOutPort) directAssigns.push(`  ${targetOutPort} <= ${outSig};`);
+              }
+              return outSig;
+            }
+            if (n.args) {
+              const chSigs = n.args.map(ch => emitNode(ch, null));
+              const outSig = (!sharedSigs && targetOutPort) ? targetOutPort : allocSig();
+              registerGate(n.op, chSigs.length, chSigs, outSig);
+              if (sharedSigs) {
+                sharedSigs.set(exprKey(n), outSig);
+                if (targetOutPort) directAssigns.push(`  ${targetOutPort} <= ${outSig};`);
+              }
+              return outSig;
+            }
+            const lSig = emitNode(n.left, null);
+            const rSig = emitNode(n.right, null);
+            const outSig = (!sharedSigs && targetOutPort) ? targetOutPort : allocSig();
+            registerGate(n.op, 2, [lSig, rSig], outSig);
+            if (sharedSigs) {
+              sharedSigs.set(exprKey(n), outSig);
+              if (targetOutPort) directAssigns.push(`  ${targetOutPort} <= ${outSig};`);
+            }
+            return outSig;
+          };
+
+          trees.forEach((item, oi) => {
+            emitNode(item.tree, outIds[oi]);
+          });
+        }
+
+        return { usedSpecs, instances, internalSigs, directAssigns, subtitle, emptyNote };
+      }
+
+      function getActiveVhdlLabel() {
+        if (state.vhdlArch === 'dataflow') {
+          const map = { bool: 'Dataflow (Boolean <=)', when: 'Dataflow (when / else)', with: 'Dataflow (with / select)' };
+          return map[state.vhdlDataflowMode] || 'Dataflow';
+        }
+        if (state.vhdlArch === 'behavioral') {
+          const map = { if: 'Behavioral (if / else)', case: 'Behavioral (case / when)' };
+          return map[state.vhdlBehavMode] || 'Behavioral';
+        }
+        const src = state.vhdlStructSource === 'board' ? 'Board Circuit' : 'Minimized Circuit';
+        return `Structural (${src})`;
+      }
+
       function generateVhdlDesign(a) {
         const inIds = a.varNames.map((v, i) => vhdlSafeId(v, `in_${i}`));
         const outIds = a.outputs.map((o, i) => vhdlSafeId(o.label, `out_${i}`));
@@ -3563,26 +4408,217 @@
           ...inIds.map(id => `    ${id.padEnd(10)} : in  STD_LOGIC`),
           ...outIds.map(id => `    ${id.padEnd(10)} : out STD_LOGIC`)
         ];
-        const assigns = a.outputs.map((o, i) => `  ${outIds[i]} <= ${qmToVhdlExpr(o.qmSop, inIds)};`);
+        const totalRows = 1 << a.varNames.length;
+        const styleTitle = getActiveVhdlLabel();
 
-        return [
+        const commentHeader = [
           '-- ============================================================================',
-          '-- LogicLab DSD — Self-Checking VHDL Testbench',
+          `-- LogicLab DSD — VHDL Design (${styleTitle})`,
           '-- Created with LogicLab DSD by Mohaimen00',
-          '-- ============================================================================',
+          '-- ============================================================================'
+        ];
+
+        const headerLines = [
+          ...commentHeader,
           'library IEEE;',
           'use IEEE.STD_LOGIC_1164.ALL;',
-          '',
+          ''
+        ];
+
+        const entityLines = [
           'entity logiclab_design is',
           '  port (',
           ports.join(';\n'),
           '  );',
           'end entity logiclab_design;',
+          ''
+        ];
+
+        // 1. DATAFLOW ARCHITECTURE
+        if (state.vhdlArch === 'dataflow') {
+          if (state.vhdlDataflowMode === 'when') {
+            const assigns = a.outputs.map((o, i) => {
+              if (o.qmSop.isConst) return `  ${outIds[i]} <= '${o.qmSop.constVal}';`;
+              return `  ${outIds[i]} <= '1' when (${qmToVhdlCond(o.qmSop, inIds)}) else\n${' '.repeat(outIds[i].length + 5)}'0';`;
+            });
+            return [
+              ...headerLines,
+              ...entityLines,
+              'architecture Dataflow of logiclab_design is',
+              'begin',
+              ...assigns,
+              'end architecture Dataflow;'
+            ].join('\n');
+          }
+
+          if (state.vhdlDataflowMode === 'with') {
+            const nVars = inIds.length;
+            const selDecl = nVars === 1
+              ? '  signal sel : STD_LOGIC;'
+              : `  signal sel : STD_LOGIC_VECTOR(${nVars - 1} downto 0);`;
+            const selAssign = `  sel <= ${inIds.join(' & ')};`;
+            const withBlocks = a.outputs.map((o, i) => {
+              const rows = [];
+              for (let r = 0; r < totalRows; r++) {
+                const bit = o.values[r] ? '1' : '0';
+                const pat = nVars === 1
+                  ? `'${r}'`
+                  : `"${r.toString(2).padStart(nVars, '0')}"`;
+                const prefix = r === 0 ? `  with sel select\n    ${outIds[i]} <= ` : `            `;
+                rows.push(`${prefix}'${bit}' when ${pat},`);
+              }
+              rows.push(`            '0' when others;`);
+              return rows.join('\n');
+            });
+
+            return [
+              ...headerLines,
+              ...entityLines,
+              'architecture Dataflow of logiclab_design is',
+              selDecl,
+              'begin',
+              selAssign,
+              '',
+              withBlocks.join('\n\n'),
+              'end architecture Dataflow;'
+            ].join('\n');
+          }
+
+          // Default Dataflow: concurrent Boolean equations
+          const assigns = a.outputs.map((o, i) => `  ${outIds[i]} <= ${qmToVhdlExpr(o.qmSop, inIds)};`);
+          return [
+            ...headerLines,
+            ...entityLines,
+            'architecture Dataflow of logiclab_design is',
+            'begin',
+            ...assigns,
+            'end architecture Dataflow;'
+          ].join('\n');
+        }
+
+        // 2. BEHAVIORAL ARCHITECTURE
+        if (state.vhdlArch === 'behavioral') {
+          const sensList = inIds.join(', ');
+
+          if (state.vhdlBehavMode === 'case') {
+            const nVars = inIds.length;
+            const varDecl = nVars >= 2
+              ? [`    variable sel : STD_LOGIC_VECTOR(${nVars - 1} downto 0);`]
+              : [];
+            const varAssign = nVars >= 2
+              ? [`    sel := ${inIds.join(' & ')};`]
+              : [];
+            const caseTarget = nVars === 1 ? inIds[0] : 'sel';
+
+            const whenLines = [];
+            for (let r = 0; r < totalRows; r++) {
+              const pat = nVars === 1
+                ? `'${r}'`
+                : `"${r.toString(2).padStart(nVars, '0')}"`;
+              whenLines.push(`      when ${pat} =>`);
+              a.outputs.forEach((o, i) => {
+                whenLines.push(`        ${outIds[i]} <= '${o.values[r] ? '1' : '0'}';`);
+              });
+            }
+            whenLines.push('      when others =>');
+            a.outputs.forEach((_, i) => {
+              whenLines.push(`        ${outIds[i]} <= '0';`);
+            });
+
+            return [
+              ...headerLines,
+              ...entityLines,
+              'architecture Behavioral of logiclab_design is',
+              'begin',
+              `  process(${sensList})`,
+              ...varDecl,
+              '  begin',
+              ...varAssign,
+              `    case ${caseTarget} is`,
+              ...whenLines,
+              '    end case;',
+              '  end process;',
+              'end architecture Behavioral;'
+            ].join('\n');
+          }
+
+          // Behavioral: if / else process
+          const ifBlocks = a.outputs.map((o, i) => {
+            if (o.qmSop.isConst) {
+              return `    ${outIds[i]} <= '${o.qmSop.constVal}';`;
+            }
+            return [
+              `    if (${qmToVhdlCond(o.qmSop, inIds)}) then`,
+              `      ${outIds[i]} <= '1';`,
+              '    else',
+              `      ${outIds[i]} <= '0';`,
+              '    end if;'
+            ].join('\n');
+          });
+
+          return [
+            ...headerLines,
+            ...entityLines,
+            'architecture Behavioral of logiclab_design is',
+            'begin',
+            `  process(${sensList})`,
+            '  begin',
+            ifBlocks.join('\n\n'),
+            '  end process;',
+            'end architecture Behavioral;'
+          ].join('\n');
+        }
+
+        // 3. STRUCTURAL ARCHITECTURE (Compact Gate Entities + Direct Instantiation)
+        const st = buildStructuralData(a, inIds, outIds);
+        const gateDefs = [];
+
+        for (const spec of st.usedSpecs.values()) {
+          gateDefs.push([
+            'library IEEE;',
+            'use IEEE.STD_LOGIC_1164.ALL;',
+            `entity ${spec.name} is`,
+            `  port (${spec.inPorts.join(', ')} : in STD_LOGIC; Y : out STD_LOGIC);`,
+            'end entity;',
+            `architecture Gate of ${spec.name} is`,
+            'begin',
+            `  Y <= ${spec.expr};`,
+            'end architecture;',
+            ''
+          ].join('\n'));
+        }
+
+        const sigLines = st.internalSigs.length > 0
+          ? [`  signal ${st.internalSigs.join(', ')} : STD_LOGIC;`]
+          : [];
+
+        const instLines = st.instances.map(item => {
+          const args = [...item.inSigs, item.outSig].join(', ');
+          return `  ${item.inst}: entity work.${item.gateName} port map (${args});`;
+        });
+
+        const bodyLines = [];
+        if (st.emptyNote) bodyLines.push(`  -- ${st.emptyNote}`);
+        if (instLines.length > 0) bodyLines.push(...instLines);
+        if (st.directAssigns.length > 0) {
+          if (instLines.length > 0) bodyLines.push('');
+          bodyLines.push(...st.directAssigns);
+        }
+
+        return [
+          ...commentHeader,
           '',
-          'architecture Dataflow of logiclab_design is',
+          ...gateDefs,
+          '-- Top-Level Design Entity',
+          'library IEEE;',
+          'use IEEE.STD_LOGIC_1164.ALL;',
+          '',
+          ...entityLines,
+          'architecture Structural of logiclab_design is',
+          ...sigLines,
           'begin',
-          ...assigns,
-          'end architecture Dataflow;'
+          ...bodyLines,
+          'end architecture Structural;'
         ].join('\n');
       }
 
@@ -3590,6 +4626,7 @@
         const inIds = a.varNames.map((v, i) => vhdlSafeId(v, `in_${i}`));
         const outIds = a.outputs.map((o, i) => vhdlSafeId(o.label, `out_${i}`));
         const totalRows = 1 << a.varNames.length;
+        const targetLabel = getActiveVhdlLabel();
 
         const compPorts = [
           ...inIds.map(id => `      ${id.padEnd(10)} : in  STD_LOGIC`),
@@ -3623,6 +4660,7 @@
         return [
           '-- ============================================================================',
           '-- LogicLab DSD — Exhaustive 2^N Self-Checking VHDL Testbench',
+          `-- Compatible with: ${targetLabel}`,
           '-- Created with LogicLab DSD by Mohaimen00',
           '-- ============================================================================',
           'library IEEE;',
@@ -3660,9 +4698,11 @@
           'library', 'use', 'entity', 'is', 'port', 'in', 'out', 'end', 'architecture',
           'of', 'begin', 'signal', 'component', 'map', 'process', 'wait', 'for',
           'assert', 'report', 'severity', 'and', 'or', 'not', 'nand', 'nor', 'xor',
-          'xnor', 'all', 'error', 'note'
+          'xnor', 'all', 'error', 'note',
+          'when', 'else', 'with', 'select', 'if', 'then', 'elsif', 'case',
+          'variable', 'others', 'downto'
         ]);
-        const typeSet = new Set(['IEEE', 'STD_LOGIC', 'STD_LOGIC_1164', 'ns']);
+        const typeSet = new Set(['IEEE', 'STD_LOGIC', 'STD_LOGIC_1164', 'STD_LOGIC_VECTOR', 'ns']);
         const tokenRe = /'[^']*'|"[^"]*"|\b[a-zA-Z_][a-zA-Z0-9_]*\b/g;
 
         return code.split('\n').map(line => {
@@ -3694,7 +4734,56 @@
         }).join('\n');
       }
 
+      function renderVhdlControls() {
+        const subbar = document.getElementById('vhdlSubbar');
+        const optsHost = document.getElementById('vhdlSubOpts');
+        if (!subbar || !optsHost) return;
+
+        subbar.classList.toggle('hidden', state.vhdlTab !== 'design');
+
+        document.querySelectorAll('[data-vhdl-arch]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.vhdlArch === state.vhdlArch);
+        });
+
+        if (state.vhdlArch === 'dataflow') {
+          optsHost.innerHTML = `<div class="segmented" title="Dataflow assignment syntax">
+            <button class="seg-btn mono ${state.vhdlDataflowMode === 'bool' ? 'active' : ''}" data-vhdl-df="bool">Boolean (&lt;=)</button>
+            <button class="seg-btn mono ${state.vhdlDataflowMode === 'when' ? 'active' : ''}" data-vhdl-df="when">when / else</button>
+            <button class="seg-btn mono ${state.vhdlDataflowMode === 'with' ? 'active' : ''}" data-vhdl-df="with">with / select</button>
+          </div>`;
+          optsHost.querySelectorAll('[data-vhdl-df]').forEach(b => {
+            b.addEventListener('click', () => {
+              state.vhdlDataflowMode = b.dataset.vhdlDf;
+              renderVhdlPanel();
+            });
+          });
+        } else if (state.vhdlArch === 'behavioral') {
+          optsHost.innerHTML = `<div class="segmented" title="Behavioral process statement style">
+            <button class="seg-btn mono ${state.vhdlBehavMode === 'if' ? 'active' : ''}" data-vhdl-bh="if">if / else</button>
+            <button class="seg-btn mono ${state.vhdlBehavMode === 'case' ? 'active' : ''}" data-vhdl-bh="case">case / when</button>
+          </div>`;
+          optsHost.querySelectorAll('[data-vhdl-bh]').forEach(b => {
+            b.addEventListener('click', () => {
+              state.vhdlBehavMode = b.dataset.vhdlBh;
+              renderVhdlPanel();
+            });
+          });
+        } else {
+          optsHost.innerHTML = `<div class="segmented" title="Select which circuit to wire structurally">
+            <button class="seg-btn ${state.vhdlStructSource === 'minimized' ? 'active' : ''}" data-vhdl-st="minimized">Minimized</button>
+            <button class="seg-btn ${state.vhdlStructSource === 'board' ? 'active' : ''}" data-vhdl-st="board">Board Circuit</button>
+          </div>`;
+          optsHost.querySelectorAll('[data-vhdl-st]').forEach(b => {
+            b.addEventListener('click', () => {
+              state.vhdlStructSource = b.dataset.vhdlSt;
+              renderVhdlPanel();
+            });
+          });
+        }
+      }
+
       function renderVhdlPanel() {
+        renderVhdlControls();
         const a = state.analysis;
         const pre = document.getElementById('vhdlCodePre');
         if (!pre) return;
@@ -3968,34 +5057,8 @@
         const form = state.minForm;
         const invGateType = mode === 'nand' ? 'NAND' : (mode === 'nor' ? 'NOR' : 'NOT');
 
-        function normalizeMax4(node) {
-          if (!node) return node;
-          if (node.op === 'AND_N' || node.op === 'OR_N') {
-            const normArgs = node.args.map(normalizeMax4);
-            const baseOp = node.op === 'AND_N' ? 'AND' : 'OR';
-            if (normArgs.length <= 4) return { op: baseOp, args: normArgs };
-            let layer = normArgs;
-            while (layer.length > 1) {
-              const next = [];
-              for (let i = 0; i < layer.length; i += 4) {
-                const chunk = layer.slice(i, i + 4);
-                next.push(chunk.length === 1 ? chunk[0] : { op: baseOp, args: chunk });
-              }
-              layer = next;
-            }
-            return layer[0];
-          }
-          if (node.arg) return { ...node, arg: normalizeMax4(node.arg) };
-          if (node.left && node.right) return { ...node, left: normalizeMax4(node.left), right: normalizeMax4(node.right) };
-          return node;
-        }
-
-        const needInv = new Set();
-        const trees = a.outputs.map(o => {
-          const t = normalizeMax4(buildMinExprTree(o, a.varNames, mode, form));
-          countGatesInMinTree(t, needInv);
-          return { outObj: o, tree: t };
-        });
+        const forest = buildMinimizedForest(a, mode, form);
+        const { trees, needInv, enableShare } = forest;
 
         const inNodes = [];
         const invNodes = new Map();
@@ -4029,6 +5092,7 @@
         }
 
         const baseX = needInv.size > 0 ? 340 : 210;
+        const placedByKey = enableShare ? new Map() : null;
         let maxCol = 0;
 
         function placeTree(n) {
@@ -4041,6 +5105,11 @@
             const nd = n.neg ? invNodes.get(n.varIdx) : inNodes[n.varIdx];
             return { id: nd.id, y: nd.y };
           }
+          if (placedByKey) {
+            const k = exprKey(n);
+            if (placedByKey.has(k)) return placedByKey.get(k);
+          }
+
           const col = treeDepth(n) - 1;
           maxCol = Math.max(maxCol, col + 1);
           const gx = baseX + col * 170;
@@ -4052,7 +5121,9 @@
             const g = addNode(gType, gx, y, { inCount: 2, exactPos: true });
             addWire(child.id, g.id, 0, true);
             addWire(child.id, g.id, 1, true);
-            return { id: g.id, y };
+            const res = { id: g.id, y };
+            if (placedByKey) placedByKey.set(exprKey(n), res);
+            return res;
           }
 
           if (n.args) {
@@ -4061,7 +5132,9 @@
             const y = allocY(col, avgY);
             const g = addNode(n.op, gx, y, { inCount: children.length, exactPos: true });
             wireMultiCommutative(children.map(ch => ch.id), g);
-            return { id: g.id, y };
+            const res = { id: g.id, y };
+            if (placedByKey) placedByKey.set(exprKey(n), res);
+            return res;
           }
 
           const L = placeTree(n.left);
@@ -4069,7 +5142,9 @@
           const y = allocY(col, (L.y + R.y) / 2);
           const g = addNode(n.op, gx, y, { inCount: 2, exactPos: true });
           wireCommutative(L.id, R.id, g);
-          return { id: g.id, y };
+          const res = { id: g.id, y };
+          if (placedByKey) placedByKey.set(exprKey(n), res);
+          return res;
         }
 
         const placedOutputs = [];
@@ -4101,9 +5176,13 @@
         switchLeftTab('drawn');
         requestAnimationFrame(fitDrawn);
         showToast(
-          mode === 'sop'
-            ? `Built simplified multi-input ${form.toUpperCase()} circuit on Circuit Board.`
-            : `Built simplified ${form.toUpperCase()} circuit on Circuit Board.`,
+          mode === 'opt'
+            ? 'Built Minimized (Fewest Gates) circuit on Circuit Board.'
+            : (mode === 'opt2'
+              ? 'Built Minimized (2-Input Only) circuit on Circuit Board.'
+              : (mode === 'sop'
+                ? `Built simplified multi-input ${form.toUpperCase()} circuit on Circuit Board.`
+                : `Built simplified ${form.toUpperCase()} circuit on Circuit Board.`)),
           'ok'
         );
       }
@@ -4388,55 +5467,114 @@
             return;
           }
 
-          // Clear selection & cancel active wiring on empty background click
+          // Pan viewport and clear active selection when clicking empty space
           if (allowBoxSelect && e.button === 0) {
-            if (state.wiring || state.selectedNodes.size > 0 || state.selectedWireId !== null) {
-              state.wiring = null;
-              state.selectedNodes.clear();
-              state.selectedWireId = null;
-              renderCircuitBoard();
-            }
+            state.selectedNodes.clear();
+            state.selectedWireId = null;
+            state.wiring = null;
+            renderCircuitBoard();
           }
 
-          // Pan canvas
-          const startX = e.clientX - camObj.x;
-          const startY = e.clientY - camObj.y;
           vp.classList.add('panning');
-          function onPan(me) {
-            camObj.x = me.clientX - startX;
-            camObj.y = me.clientY - startY;
+          const panStartX = e.clientX - camObj.x;
+          const panStartY = e.clientY - camObj.y;
+
+          function onPanMove(pe) {
+            camObj.x = pe.clientX - panStartX;
+            camObj.y = pe.clientY - panStartY;
             applyCamera(world, camObj);
           }
-          function onPanEnd() {
+          function onPanUp() {
             vp.classList.remove('panning');
-            window.removeEventListener('mousemove', onPan);
-            window.removeEventListener('mouseup', onPanEnd);
+            window.removeEventListener('mousemove', onPanMove);
+            window.removeEventListener('mouseup', onPanUp);
           }
-          window.addEventListener('mousemove', onPan);
-          window.addEventListener('mouseup', onPanEnd);
+          window.addEventListener('mousemove', onPanMove);
+          window.addEventListener('mouseup', onPanUp);
         });
 
-        // Live rubber-band wire preview while wiring
+        // Update temporary dashed wire while connecting two pins
         if (allowBoxSelect) {
           vp.addEventListener('mousemove', (e) => {
             if (!state.wiring) return;
-            const path = document.getElementById('tempWirePath');
-            if (!path) return;
-            const nd = state.nodes.find(n => n.id === state.wiring.nodeId);
-            if (!nd) return;
-            const p1 = getPinPos(nd, state.wiring.isOut, state.wiring.pinIdx);
+            const tmp = document.getElementById('tempWirePath');
+            if (!tmp) return;
+            const srcNode = state.nodes.find(n => n.id === state.wiring.nodeId);
+            if (!srcNode) return;
+            const p1 = getPinPos(srcNode, state.wiring.isOut, state.wiring.pinIdx);
             const rect = vp.getBoundingClientRect();
             const p2 = {
               x: (e.clientX - rect.left - camObj.x) / camObj.scale,
               y: (e.clientY - rect.top - camObj.y) / camObj.scale
             };
-            path.setAttribute('d', computeOrthogonalPath(p1, p2, 0));
+            tmp.setAttribute('d', state.wiring.isOut ? computeOrthogonalPath(p1, p2) : computeOrthogonalPath(p2, p1));
           });
         }
       }
 
+      // Draggable split-pane resizer between Circuit Board (left) and Analysis Panel (right)
+      function setupPaneResizer() {
+        const resizer = document.getElementById('paneResizer');
+        const workspace = document.querySelector('.workspace');
+        const rightPane = document.querySelector('.right-pane');
+        if (!resizer || !workspace || !rightPane) return;
+
+        const applyWidth = (clientX) => {
+          const rect = workspace.getBoundingClientRect();
+          const minRight = 280;
+          const maxRight = Math.max(320, rect.width - 240);
+          const target = Math.min(maxRight, Math.max(minRight, rect.right - clientX));
+          rightPane.style.flex = `0 0 ${Math.round(target)}px`;
+          rightPane.style.maxWidth = 'none';
+        };
+
+        const startDrag = (isTouch) => {
+          resizer.classList.add('dragging');
+          document.body.classList.add('resizing-panes');
+
+          const onMove = (e) => {
+            if (isTouch && e.touches && e.touches.length) {
+              e.preventDefault();
+              applyWidth(e.touches[0].clientX);
+            } else if (!isTouch) {
+              applyWidth(e.clientX);
+            }
+          };
+
+          const onEnd = () => {
+            resizer.classList.remove('dragging');
+            document.body.classList.remove('resizing-panes');
+            window.removeEventListener(isTouch ? 'touchmove' : 'mousemove', onMove);
+            window.removeEventListener(isTouch ? 'touchend' : 'mouseup', onEnd);
+          };
+
+          window.addEventListener(isTouch ? 'touchmove' : 'mousemove', onMove, isTouch ? { passive: false } : false);
+          window.addEventListener(isTouch ? 'touchend' : 'mouseup', onEnd);
+        };
+
+        resizer.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          startDrag(false);
+        });
+
+        resizer.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches.length === 1) {
+            e.preventDefault();
+            startDrag(true);
+          }
+        }, { passive: false });
+
+        // Double-click the divider to snap back to the default balanced split
+        resizer.addEventListener('dblclick', () => {
+          rightPane.style.flex = '';
+          rightPane.style.maxWidth = '';
+        });
+      }
+
       // Bind All UI Controls
       function bindUiEvents() {
+        setupPaneResizer();
         setupViewport('drawnViewport', 'drawnWorld', state.camDrawn, true);
         setupViewport('minViewport', 'minWorld', state.camMin, false);
 
@@ -4568,6 +5706,7 @@
         document.getElementById('implModeSelect').addEventListener('change', (e) => {
           state.implMode = e.target.value;
           renderMinimizedPanel();
+          renderVhdlPanel();
           if (state.leftTab === 'min') requestAnimationFrame(fitMin);
         });
         document.getElementById('btnBuildMinToBoard').addEventListener('click', buildMinimizedToBoard);
@@ -4605,12 +5744,12 @@
               stopWavePlayback();
               return;
             }
-            const cycles = 1 << curA.varNames.length;
-            applyWaveCycleToBoard((state.waveCursor + 1) % cycles);
-          }, 700);
+            const wf = buildWaveformData(curA);
+            applyWaveCycleToBoard((state.waveCursor + 1) % wf.cycles);
+          }, 850);
         });
 
-        // VHDL tabs, copy & download
+        // VHDL tabs, modeling styles, copy & download
         document.getElementById('btnVhdlDesign').addEventListener('click', () => {
           state.vhdlTab = 'design';
           document.getElementById('btnVhdlDesign').classList.add('active');
@@ -4622,6 +5761,12 @@
           document.getElementById('btnVhdlTb').classList.add('active');
           document.getElementById('btnVhdlDesign').classList.remove('active');
           renderVhdlPanel();
+        });
+        document.querySelectorAll('[data-vhdl-arch]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.vhdlArch = btn.dataset.vhdlArch;
+            renderVhdlPanel();
+          });
         });
         document.getElementById('btnCopyVhdl').addEventListener('click', () => {
           const txt = state.vhdlTab === 'design' ? state.vhdlRaw.design : state.vhdlRaw.tb;
