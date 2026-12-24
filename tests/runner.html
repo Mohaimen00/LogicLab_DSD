@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LogicLab DSD — Unit Test Runner</title>
+  <style>
+    body { font-family: ui-monospace, monospace; background: #0f172a; color: #f8fafc; padding: 24px; }
+    .pass { color: #34d399; }
+    .fail { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1>LogicLab DSD — Pure ES Module Tests</h1>
+  <pre id="results">Running...</pre>
+  <script type="module">
+    import { runAllTests } from './logic.test.mjs';
+    const pre = document.getElementById('results');
+    try {
+      const res = runAllTests();
+      pre.className = 'pass';
+      pre.textContent = res.map(r => `PASS: ${r.name}`).join('\n') + `\n\nALL_${res.length}_PASSED`;
+    } catch (err) {
+      pre.className = 'fail';
+      pre.textContent = 'FAIL: ' + (err && err.stack ? err.stack : String(err));
+    }
+  </script>
+</body>
+</html>
