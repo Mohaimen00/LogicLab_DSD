@@ -114,9 +114,10 @@
             <a class="vp-credit" href="https://github.com/Mohaimen00/LogicLab_DSD.git" target="_blank" rel="noopener noreferrer">
               Made by Mohaimen00
             </a>
+            <div class="vp-export">
+              <button id="btnExportDrawnPng" class="btn btn-sm btn-export" title="Export Circuit Board as PNG">⬇ Export PNG</button>
+            </div>
             <div class="vp-controls">
-              <button id="btnExportDrawnPng" class="btn btn-sm" title="Export Circuit Board as PNG">PNG</button>
-              <div class="palette-sep" style="height:16px;"></div>
               <button id="btnZoomOutDrawn" class="btn btn-sm" title="Zoom Out">−</button>
               <button id="btnFitDrawn" class="btn btn-sm" title="Fit Circuit to View">Fit</button>
               <button id="btnZoomInDrawn" class="btn btn-sm" title="Zoom In">+</button>
@@ -154,9 +155,10 @@
             <a class="vp-credit" href="https://github.com/Mohaimen00/LogicLab_DSD.git" target="_blank" rel="noopener noreferrer">
               Made by Mohaimen00
             </a>
+            <div class="vp-export">
+              <button id="btnExportMinPng" class="btn btn-sm btn-export" title="Export Minimized Schematic as PNG">⬇ Export PNG</button>
+            </div>
             <div class="vp-controls">
-              <button id="btnExportMinPng" class="btn btn-sm" title="Export Minimized Schematic as PNG">PNG</button>
-              <div class="palette-sep" style="height:16px;"></div>
               <button id="btnZoomOutMin" class="btn btn-sm" title="Zoom Out">−</button>
               <button id="btnFitMin" class="btn btn-sm" title="Fit Minimized Schematic">Fit</button>
               <button id="btnZoomInMin" class="btn btn-sm" title="Zoom In">+</button>
@@ -181,6 +183,10 @@
 
         <!-- ===== TAB 1: TRUTH TABLE ===== -->
         <div id="rtab-truth" class="pane-scroll">
+          <div class="truth-toolbar">
+            <span class="mono" style="font-size:11.5px; font-weight:700; color:var(--text-secondary);">Truth Table</span>
+            <button id="btnExportTruthPng" class="btn btn-sm btn-export" title="Export Truth Table as PNG">⬇ Export PNG</button>
+          </div>
           <div id="specBannerHost"></div>
           <div id="truthTableHost"></div>
         </div>
@@ -194,7 +200,7 @@
                 <button id="btnKmapSop" class="seg-btn active">SOP (1s)</button>
                 <button id="btnKmapPos" class="seg-btn">POS (0s)</button>
               </div>
-              <button id="btnExportKmapPng" class="btn btn-sm" title="Export K-Map as PNG">PNG</button>
+              <button id="btnExportKmapPng" class="btn btn-sm btn-export" title="Export K-Map as PNG">⬇ Export PNG</button>
             </div>
           </div>
           <div id="kmapHost" style="display:flex; flex-direction:column; gap:10px;"></div>
@@ -220,12 +226,12 @@
                   <button id="btnWaveDelay" class="seg-btn">Delay 1ns</button>
                 </div>
                 <button id="btnWavePlay" class="btn btn-sm btn-primary" title="Animate cursor across all cycles and drive the Circuit Board">▶ Play</button>
-                <button id="btnExportWavePng" class="btn btn-sm" title="Export Waveform as PNG">PNG</button>
+                <button id="btnExportWavePng" class="btn btn-sm btn-export" title="Export Waveform as PNG">⬇ Export PNG</button>
               </div>
             </div>
             <div id="waveCanvasHost" class="wave-canvas-host"></div>
             <div class="wave-footer">
-              <span id="waveCursorInfo" class="mono" style="font-weight:700; color:var(--accent);">t = 0 ns • Cycle 0</span>
+              <span id="waveCursorInfo" class="mono" style="font-weight:700;">t = 0 ns • Cycle 0</span>
               <span id="waveHint" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Click any time column to probe on Circuit Board</span>
             </div>
           </div>

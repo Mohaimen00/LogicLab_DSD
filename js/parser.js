@@ -29,6 +29,9 @@ export function parseBooleanEquation(rawText, boardInputLabels = []) {
     if (ch === '+' || ch === '|' || ch === '∨') { tokens.push({ type: 'OR', raw: ch }); i++; continue; }
     if (ch === '*' || ch === '·' || ch === '•' || ch === '&' || ch === '∧') { tokens.push({ type: 'AND', raw: ch }); i++; continue; }
     if (ch === '^' || ch === '⊕') { tokens.push({ type: 'XOR', raw: ch }); i++; continue; }
+    if (ch === '⊙') { tokens.push({ type: 'XNOR', raw: ch }); i++; continue; }
+    if (ch === '↑') { tokens.push({ type: 'NAND', raw: ch }); i++; continue; }
+    if (ch === '↓') { tokens.push({ type: 'NOR', raw: ch }); i++; continue; }
     if (ch === '!' || ch === '~' || ch === '¬') { tokens.push({ type: 'NOT', raw: ch }); i++; continue; }
     if (ch === "'") { tokens.push({ type: 'POST_NOT', raw: "'" }); i++; continue; }
     if (ch === '0' || ch === '1') { tokens.push({ type: 'CONST', val: Number(ch), raw: ch }); i++; continue; }
@@ -156,7 +159,10 @@ export function parseBooleanEquation(rawText, boardInputLabels = []) {
         if (n.arg.op === 'VAR' || n.arg.op === 'CONST') return `${pretty(n.arg)}'`;
         return `(${pretty(n.arg)})'`;
       }
-      const symMap = { AND: ' · ', OR: ' + ', XOR: ' ⊕ ', XNOR: ' ⊙ ', NAND: ' ↑ ', NOR: ' ↓ ' };
+      if (n.op === 'NAND') return `(${pretty(n.left)} · ${pretty(n.right)})'`;
+      if (n.op === 'NOR') return `(${pretty(n.left)} + ${pretty(n.right)})'`;
+      if (n.op === 'XNOR') return `(${pretty(n.left)} ⊕ ${pretty(n.right)})'`;
+      const symMap = { AND: ' · ', OR: ' + ', XOR: ' ⊕ ' };
       const s = `${pretty(n.left)}${symMap[n.op] || ' '}${pretty(n.right)}`;
       return isRoot ? s : `(${s})`;
     }

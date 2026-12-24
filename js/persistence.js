@@ -196,7 +196,7 @@ export function validateAndLoadProject(raw, opts = {}) {
   if (ALLOWED_IMPL_MODES.has(raw.implMode)) state.implMode = raw.implMode;
   if (raw.minForm === 'sop' || raw.minForm === 'pos') state.minForm = raw.minForm;
   if (raw.kmapMode === 'sop' || raw.kmapMode === 'pos') state.kmapMode = raw.kmapMode;
-  if (typeof raw.waveDelayMode === 'boolean') state.waveDelayMode = raw.waveDelayMode;
+  state.waveDelayMode = (!opts.fromAutosave && typeof raw.waveDelayMode === 'boolean') ? raw.waveDelayMode : false;
   if (raw.defaultGateInputs === 2 || raw.defaultGateInputs === 3 || raw.defaultGateInputs === 4) {
     state.defaultGateInputs = raw.defaultGateInputs;
   }
@@ -226,7 +226,7 @@ export function tryRestoreAutosave() {
     const saved = localStorage.getItem(AUTOSAVE_KEY);
     if (!saved) return false;
     const parsed = JSON.parse(saved);
-    const res = validateAndLoadProject(parsed, { pushHistory: false, applyTheme: true });
+    const res = validateAndLoadProject(parsed, { pushHistory: false, applyTheme: true, fromAutosave: true });
     return Boolean(res && res.ok);
   } catch (e) {
     return false;
@@ -769,6 +769,113 @@ export function buildKmapExportSvg(themeMode = 'current') {
   ${eqChipsSvg}
   ${gridSvg}
   ${loopsSvg}
+</svg>`;
+  return resolveCssVarsInSvg(rawSvg, themeMode);
+}
+
+export function buildTruthTableExportSvg(themeMode = 'current') {
+  const a = state.analysis;
+  if (!a || a.tooManyVars || a.varNames.length === 0 || a.outputs.length === 0) return null;
+  const isBw = themeMode === 'print-bw';
+  const nVars = a.varNames.length;
+  const totalRows = 1 << nVars;
+
+  const idxW = 38;
+  const inColW = 48;
+  const outColWs = a.outputs.map(o => Math.max(54, o.label.length * 8.2 + 20));
+  const tableW = idxW + nVars * inColW + outColWs.reduce((s, w) => s + w, 0);
+  const pad = 24;
+  const titleH = 28;
+  const hdrH = 32;
+  const rowH = 28;
+  const tableH = hdrH + totalRows * rowH;
+  const svgW = Math.max(320, tableW + pad * 2);
+  const svgH = pad + titleH + tableH + pad;
+  const ox = Math.round((svgW - tableW) / 2);
+  const oy = pad + titleH;
+
+  const dcCount = a.outputs.reduce((sum, o) => sum + (o.dontCares ? o.dontCares.length : 0), 0);
+  const titleText = `TRUTH TABLE — ${a.varNames.join(', ')} → ${a.outputs.map(o => o.label).join(', ')}${dcCount > 0 ? `  (${dcCount} don't-care X)` : ''}`;
+
+  const colXs = [];
+  let cx = ox;
+  colXs.push({ x: cx, w: idxW, kind: 'idx', label: '#' }); cx += idxW;
+  a.varNames.forEach((v, i) => {
+    colXs.push({ x: cx, w: inColW, kind: 'in', isLastIn: i === nVars - 1, label: v });
+    cx += inColW;
+  });
+  a.outputs.forEach((o, i) => {
+    colXs.push({ x: cx, w: outColWs[i], kind: 'out', outIdx: i, label: o.label });
+    cx += outColWs[i];
+  });
+
+  const gridLine = isBw ? '#334155' : 'var(--border-color)';
+  const strongLine = isBw ? '#000000' : 'var(--border-strong)';
+  let body = '';
+
+  // Header row background & labels
+  body += `<rect x="${ox}" y="${oy}" width="${tableW}" height="${hdrH}" fill="var(--bg-elevated)" stroke="${strongLine}" stroke-width="1.4"/>`;
+  for (const col of colXs) {
+    const lblColor = col.kind === 'out'
+      ? (isBw ? '#000000' : 'var(--accent)')
+      : (col.kind === 'idx' ? 'var(--text-muted)' : 'var(--text-primary)');
+    body += `<text x="${col.x + col.w / 2}" y="${oy + hdrH / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12" font-weight="800" fill="${lblColor}">${esc(col.label)}</text>`;
+    const divW = (col.kind === 'idx' || col.isLastIn) ? '2' : '1';
+    const divCol = (col.kind === 'idx' || col.isLastIn) ? strongLine : gridLine;
+    body += `<line x1="${col.x + col.w}" y1="${oy}" x2="${col.x + col.w}" y2="${oy + tableH}" stroke="${divCol}" stroke-width="${divW}"/>`;
+  }
+
+  // Data rows
+  for (let r = 0; r < totalRows; r++) {
+    const ry = oy + hdrH + r * rowH;
+    const altBg = r % 2 === 1
+      ? (isBw ? '#f8fafc' : 'rgba(148, 163, 184, 0.08)')
+      : 'var(--bg-card)';
+    body += `<rect x="${ox}" y="${ry}" width="${tableW}" height="${rowH}" fill="${altBg}"/>`;
+
+    for (const col of colXs) {
+      if (col.kind === 'idx') {
+        body += `<text x="${col.x + col.w / 2}" y="${ry + rowH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="11" font-weight="600" fill="var(--text-muted)">${r}</text>`;
+      } else if (col.kind === 'in') {
+        const vIdx = Math.round((col.x - ox - idxW) / inColW);
+        const bit = (r >> (nVars - 1 - vIdx)) & 1;
+        body += `<text x="${col.x + col.w / 2}" y="${ry + rowH / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12" font-weight="${bit ? '800' : '500'}" fill="${bit ? 'var(--text-primary)' : 'var(--text-secondary)'}">${bit}</text>`;
+      } else {
+        const outObj = a.outputs[col.outIdx];
+        const val = normalizeBitVal(outObj.values[r]);
+        const cellFill = isBw
+          ? (val === 'X' ? '#f1f5f9' : 'none')
+          : (val === 'X' ? 'var(--edit-soft)' : (val === 1 ? 'var(--wire-1-bg)' : 'none'));
+        if (cellFill !== 'none') {
+          body += `<rect x="${col.x + 0.5}" y="${ry + 0.5}" width="${col.w - 1}" height="${rowH - 1}" fill="${cellFill}"/>`;
+        }
+        const vCol = isBw
+          ? (val === 1 ? '#000000' : (val === 'X' ? '#000000' : '#6b7280'))
+          : (val === 'X' ? 'var(--edit-color)' : (val === 1 ? 'var(--wire-1)' : 'var(--text-muted)'));
+        const vWeight = isBw ? (val === 1 ? '900' : (val === 'X' ? '800' : '600')) : '800';
+        const vStyle = isBw && val === 'X' ? ' font-style="italic"' : '';
+        body += `<text x="${col.x + col.w / 2}" y="${ry + rowH / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="${vWeight}"${vStyle} fill="${vCol}">${val === 'X' ? 'X' : val}</text>`;
+      }
+    }
+    body += `<line x1="${ox}" y1="${ry + rowH}" x2="${ox + tableW}" y2="${ry + rowH}" stroke="${r === totalRows - 1 ? strongLine : gridLine}" stroke-width="${r === totalRows - 1 ? '1.4' : '1'}"/>`;
+  }
+
+  // Re-stroke vertical dividers cleanly on top of output cell fills
+  for (const col of colXs) {
+    if (col.kind === 'idx' || col.isLastIn) {
+      body += `<line x1="${col.x + col.w}" y1="${oy}" x2="${col.x + col.w}" y2="${oy + tableH}" stroke="${strongLine}" stroke-width="2"/>`;
+    } else if (col.x + col.w < ox + tableW) {
+      body += `<line x1="${col.x + col.w}" y1="${oy}" x2="${col.x + col.w}" y2="${oy + tableH}" stroke="${gridLine}" stroke-width="1"/>`;
+    }
+  }
+  // Outer table frame
+  body += `<rect x="${ox}" y="${oy}" width="${tableW}" height="${tableH}" fill="none" stroke="${strongLine}" stroke-width="1.6"/>`;
+  body += `<line x1="${ox}" y1="${oy + hdrH}" x2="${ox + tableW}" y2="${oy + hdrH}" stroke="${strongLine}" stroke-width="2"/>`;
+
+  const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">
+  <rect width="${svgW}" height="${svgH}" fill="var(--bg-panel)"/>
+  <text x="${ox}" y="${pad + 14}" font-family="sans-serif" font-size="11" font-weight="700" fill="var(--text-muted)">${esc(titleText)}</text>
+  ${body}
 </svg>`;
   return resolveCssVarsInSvg(rawSvg, themeMode);
 }

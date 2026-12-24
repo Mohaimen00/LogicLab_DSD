@@ -18,7 +18,7 @@ import {
 import {
   serializeProject, scheduleAutosave, validateAndLoadProject, tryRestoreAutosave,
   downloadTextFile, exportSvgAsPng,
-  buildBoardExportSvg, buildMinExportSvg, buildKmapExportSvg, buildWaveExportSvg
+  buildBoardExportSvg, buildMinExportSvg, buildTruthTableExportSvg, buildKmapExportSvg, buildWaveExportSvg
 } from './persistence.js';
 
 function getBoardInputLabels() {
@@ -481,6 +481,7 @@ function fitMin() {
 function loadPreset(key) {
   stopWavePlayback();
   state.waveCursor = 0;
+  state.waveDelayMode = false;
   if (state.nodes.length > 0) pushUndo();
   state.nodes = [];
   state.wires = [];
@@ -1085,6 +1086,7 @@ function bindUiEvents() {
   };
   bindPngExport('btnExportDrawnPng', buildBoardExportSvg, 'logiclab-board', 'Circuit Board', 'Add parts to the board before exporting.');
   bindPngExport('btnExportMinPng', buildMinExportSvg, 'logiclab-minimized', 'Minimized Circuit', 'No minimized schematic available to export.');
+  bindPngExport('btnExportTruthPng', buildTruthTableExportSvg, 'logiclab-truthtable', 'Truth Table', 'No truth table available to export.');
   bindPngExport('btnExportKmapPng', buildKmapExportSvg, 'logiclab-kmap', 'K-Map', 'No K-Map available to export.');
   bindPngExport('btnExportWavePng', buildWaveExportSvg, 'logiclab-waveform', 'Timing Waveform', 'No waveform available to export.');
 

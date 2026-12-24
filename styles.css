@@ -14,6 +14,7 @@
 
   --border-color: #c2cfe0;
   --border-strong: #94a8c4;
+  --tt-border: #adc0d6;
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
@@ -64,6 +65,7 @@
 
   --border-color: #263449;
   --border-strong: #3b4f6e;
+  --tt-border: #3a4f6e;
 
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
@@ -719,6 +721,50 @@ body.resizing-panes * {
   pointer-events: none;
 }
 
+/* Distinct Export PNG Button */
+.btn-export {
+  background: rgba(109, 40, 217, 0.09);
+  border-color: rgba(109, 40, 217, 0.45);
+  color: #5b21b6;
+  font-weight: 700;
+}
+.btn-export:hover {
+  background: rgba(109, 40, 217, 0.16);
+  border-color: #6d28d9;
+  color: #4c1d95;
+}
+[data-theme="dark"] .btn-export {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #ddd6fe;
+}
+[data-theme="dark"] .btn-export:hover {
+  background: rgba(139, 92, 246, 0.28);
+  border-color: #a78bfa;
+  color: #f5f3ff;
+}
+
+.vp-export {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 15;
+  display: flex;
+  padding: 4px;
+  border-radius: 9px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+}
+
+.truth-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Viewport Floating Controls & Footer */
 .vp-controls {
   position: absolute;
@@ -851,7 +897,7 @@ body.resizing-panes * {
 
 /* Truth Table */
 .tt-wrap {
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-strong);
   border-radius: 8px;
   overflow: auto;
   background: var(--bg-card);
@@ -870,13 +916,22 @@ table.tt th {
   color: var(--text-primary);
   font-weight: 700;
   padding: 7px 6px;
-  border-bottom: 1.5px solid var(--border-strong);
-  border-right: 1px solid var(--border-color);
+  border-bottom: 2px solid var(--border-strong);
+  border-right: 1px solid var(--tt-border);
 }
 table.tt td {
   padding: 6px;
-  border-bottom: 1px solid var(--border-color);
-  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--tt-border);
+  border-right: 1px solid var(--tt-border);
+}
+table.tt th.tt-idx-col,
+table.tt td.tt-idx-col,
+table.tt th.tt-in-last,
+table.tt td.tt-in-last {
+  border-right: 2px solid var(--border-strong);
+}
+table.tt tbody tr:nth-child(even):not(.active-row) {
+  background: rgba(148, 163, 184, 0.055);
 }
 table.tt tr.active-row {
   background: var(--accent-soft);

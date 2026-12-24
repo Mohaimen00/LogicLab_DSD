@@ -517,18 +517,18 @@ export function renderTruthTablePanel() {
 
   const totalRows = 1 << a.varNames.length;
   let html = `<div class="tt-wrap"><table class="tt mono"><thead><tr>
-    <th style="width:34px;">#</th>
-    ${a.varNames.map(v => `<th>${esc(v)}</th>`).join('')}
+    <th class="tt-idx-col" style="width:34px;">#</th>
+    ${a.varNames.map((v, vi) => `<th class="${vi === a.varNames.length - 1 ? 'tt-in-last' : ''}">${esc(v)}</th>`).join('')}
     ${a.outputs.map(o => `<th style="color:var(--accent);">${esc(o.label)}</th>`).join('')}
   </tr></thead><tbody>`;
 
   for (let r = 0; r < totalRows; r++) {
     const isAct = r === activeRow;
     html += `<tr class="tt-row-in ${isAct ? 'active-row' : ''}" data-tt-row="${r}">
-      <td style="color:var(--text-muted);font-size:11px;">${r}</td>`;
+      <td class="tt-idx-col" style="color:var(--text-muted);font-size:11px;">${r}</td>`;
     for (let v = 0; v < a.varNames.length; v++) {
       const bit = (r >> (a.varNames.length - 1 - v)) & 1;
-      html += `<td style="font-weight:${bit ? 700 : 500};">${bit}</td>`;
+      html += `<td class="${v === a.varNames.length - 1 ? 'tt-in-last' : ''}" style="font-weight:${bit ? 700 : 500};">${bit}</td>`;
     }
     a.outputs.forEach((o, oi) => {
       const val = normalizeBitVal(o.values[r]);
@@ -913,17 +913,21 @@ export function renderMinimizedPanel() {
     const mainEq = (mode === 'sop2' || mode === 'sop')
       ? (form === 'pos' ? o.posEq : o.sopEq)
       : formatTreeEquation(tree, a.varNames);
+    const fullEq = `${o.label} = ${mainEq}`;
     const altLabel = (mode === 'sop2' || mode === 'sop')
       ? (form === 'pos' ? `SOP: ${o.sopEq}` : `POS: ${o.posEq}`)
       : (mainEq !== o.sopEq ? `SOP: ${o.sopEq}` : `POS: ${o.posEq}`);
     return `
-      <div style="display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);">
-        <div class="mono" style="font-size:12px;font-weight:700;color:var(--text-primary);">
-          <span style="color:var(--accent);">${esc(o.label)}</span> = ${esc(mainEq)}
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);">
+        <div style="display:flex;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere;">
+          <div class="mono" style="font-size:12px;font-weight:700;color:var(--text-primary);">
+            <span style="color:var(--accent);">${esc(o.label)}</span> = ${esc(mainEq)}
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--text-muted);">
+            ${esc(altLabel)}
+          </div>
         </div>
-        <div class="mono" style="font-size:11px;color:var(--text-muted);">
-          ${esc(altLabel)}
-        </div>
+        <button type="button" class="btn btn-sm" style="flex-shrink:0;" data-copy-eq="${esc(fullEq)}" data-copy-label="${esc(o.label)}" title="Copy equation to paste and edit in the Equation Bar">Copy</button>
       </div>`;
   }).join('');
 
@@ -970,6 +974,35 @@ export function renderMinimizedPanel() {
   });
   document.getElementById('btnViewMinBoard').addEventListener('click', () => hooks.switchLeftTab('min'));
   document.getElementById('btnBuildMinFromTab').addEventListener('click', hooks.buildMinimizedToBoard);
+  host.querySelectorAll('[data-copy-eq]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const txt = btn.dataset.copyEq || '';
+      const lbl = btn.dataset.copyLabel || 'minimized';
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          const ok = document.execCommand('copy');
+          if (ok) showToast(`Copied ${lbl} equation!`, 'ok');
+          else showToast('Copy failed. Please select and copy manually.', 'warn');
+        } catch (e) {
+          showToast('Copy failed. Please select and copy manually.', 'warn');
+        }
+        ta.remove();
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(txt)
+          .then(() => showToast(`Copied ${lbl} equation!`, 'ok'))
+          .catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    });
+  });
 }
 
 export function setMinForm(form) {
@@ -1777,10 +1810,10 @@ export function renderWaveformPanel() {
   const curX = labelW + state.waveCursor * stepW;
   svg += `<rect x="${curX}" y="${topH}" width="${stepW}" height="${totalRows * rowH}" fill="var(--accent-soft)" opacity="0.55"/>`;
 
-  svg += `<line x1="0" y1="${topH}" x2="${svgW}" y2="${topH}" stroke="var(--border-strong)" stroke-width="1"/>`;
+  svg += `<line x1="0" y1="${topH}" x2="${svgW}" y2="${topH}" stroke="var(--border-strong)" stroke-width="1.5"/>`;
   for (let c = 0; c <= wf.cycles; c++) {
     const x = labelW + c * stepW;
-    svg += `<line x1="${x}" y1="${topH}" x2="${x}" y2="${topH + totalRows * rowH}" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="${c === 0 ? 'none' : '3 3'}"/>`;
+    svg += `<line x1="${x}" y1="${topH}" x2="${x}" y2="${topH + totalRows * rowH}" stroke="var(--border-strong)" stroke-width="1.05" stroke-opacity="${c === 0 ? '1' : '0.68'}" stroke-dasharray="${c === 0 ? 'none' : '3 3'}"/>`;
     if (c < wf.cycles) {
       svg += `<text x="${x + 4}" y="18" font-size="10" font-weight="600" fill="var(--text-muted)" font-family="monospace">${c * 10}ns</text>`;
     } else {
@@ -1795,8 +1828,9 @@ export function renderWaveformPanel() {
     const stroke = isInput ? 'var(--accent)' : 'var(--wire-1)';
     const fill = isInput ? 'var(--accent-soft)' : 'var(--wire-1-bg)';
     const useDelay = !isInput && wf.delayActive && wf.sim && outIdx >= 0;
+    const isInOutSplit = isInput && rowIndex === a.varNames.length - 1;
 
-    svg += `<line x1="0" y1="${y0 + rowH}" x2="${svgW}" y2="${y0 + rowH}" stroke="var(--border-color)" stroke-width="1"/>`;
+    svg += `<line x1="0" y1="${y0 + rowH}" x2="${svgW}" y2="${y0 + rowH}" stroke="var(--border-strong)" stroke-width="${isInOutSplit ? '1.6' : '1.1'}" stroke-opacity="${isInOutSplit ? '1' : '0.82'}"/>`;
     svg += `<rect x="0" y="${y0 + 1}" width="${labelW - 2}" height="${rowH - 2}" fill="var(--bg-elevated)"/>`;
     svg += `<text x="10" y="${y0 + 17}" font-size="12" font-weight="700" fill="${stroke}" font-family="monospace">${esc(name)}</text>`;
     svg += `<text x="10" y="${y0 + 30}" font-size="9.5" font-weight="600" fill="var(--text-muted)" font-family="monospace">${esc(tagText)}</text>`;
@@ -1913,9 +1947,16 @@ export function renderWaveformPanel() {
 
   host.innerHTML = svg;
 
-  const inSummary = a.varNames.map((v, i) => `${v}=${wf.inTracks[i][state.waveCursor]}`).join(' ');
-  const outSummary = a.outputs.slice(0, 4).map((o, i) => `${o.label}=${wf.outTracks[i][state.waveCursor]}`).join(' ');
-  if (infoEl) infoEl.textContent = `t=${state.waveCursor * 10}ns | ${inSummary} → ${outSummary}${a.outputs.length > 4 ? ' …' : ''}`;
+  if (infoEl) {
+    const inHtml = a.varNames.map((v, i) => `${esc(v)}=${wf.inTracks[i][state.waveCursor]}`).join(' ');
+    const outHtml = a.outputs.slice(0, 4).map((o, i) => {
+      const ov = wf.outTracks[i][state.waveCursor];
+      const oc = ov === 'X' ? 'var(--edit-color)' : 'var(--wire-1)';
+      return `<span style="color:${oc};">${esc(o.label)}=${ov}</span>`;
+    }).join(' ');
+    const moreHtml = a.outputs.length > 4 ? `<span style="color:var(--text-muted);"> …</span>` : '';
+    infoEl.innerHTML = `<span style="color:var(--text-secondary);">t=${state.waveCursor * 10}ns</span><span style="color:var(--text-muted);"> | </span><span style="color:var(--accent);">${inHtml}</span><span style="color:var(--text-muted);"> → </span>${outHtml}${moreHtml}`;
+  }
   if (hintEl) {
     if (wf.delayUnavailable) hintEl.textContent = 'Gate delay requires Circuit Board mode (click Build Circuit)';
     else if (wf.delayActive) hintEl.textContent = '1 ns/gate unit delay • Click any slice to probe';

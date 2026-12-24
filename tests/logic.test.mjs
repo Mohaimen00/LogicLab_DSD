@@ -184,6 +184,66 @@ export function runAllTests() {
     assert(sumNorEq.includes(")'"), `Expected NOR complement notation: ${sumNorEq}`);
   });
 
+  // 6. Academic Boolean symbols ((A ⊕ B)', ·, +, ⊕, ') round-trip cleanly through parser across all 6 gate styles
+  test('Parser & Optimizer: academic symbols & all 6 gate styles round-trip cleanly', () => {
+    const xnorP = parseBooleanEquation('F = A ⊙ B');
+    assert(xnorP.ok, 'A ⊙ B should parse');
+    assertEq(xnorP.pretty, "(A ⊕ B)'", 'A ⊙ B displays as (A ⊕ B)\'');
+    assertEq(
+      [0, 1, 2, 3].map(r => xnorP.evalAst(xnorP.ast, { A: (r >> 1) & 1, B: r & 1 })),
+      [1, 0, 0, 1],
+      'A ⊙ B truth table'
+    );
+    const xnorSpec = {
+      varNames: ['A', 'B'],
+      outputs: [{
+        label: 'F', values: [1, 0, 0, 1], ones: [0, 3], zeros: [1, 2], dontCares: [],
+        qmSop: runQuineMcCluskey([0, 3], 2, []),
+        qmPos: runQuineMcCluskey([1, 2], 2, [])
+      }]
+    };
+    const xnorOptEq = formatTreeEquation(buildMinimizedForest(xnorSpec, 'opt', 'sop').trees[0].tree, ['A', 'B']);
+    assert(!xnorOptEq.includes('⊙'), `XNOR should not display ⊙: ${xnorOptEq}`);
+    assert(xnorOptEq.includes("⊕") && xnorOptEq.includes(")'"), `Expected (A ⊕ B)' notation, got: ${xnorOptEq}`);
+    const xnorRt = parseBooleanEquation(`F = ${xnorOptEq}`, ['A', 'B']);
+    assert(xnorRt.ok, `XNOR round-trip failed: ${xnorOptEq}`);
+    assertEq([0, 1, 2, 3].map(r => xnorRt.evalAst(xnorRt.ast, { A: (r >> 1) & 1, B: r & 1 })), [1, 0, 0, 1], 'XNOR round-trip truth table');
+
+    const nandP = parseBooleanEquation('A ↑ B');
+    assert(nandP.ok && nandP.pretty.includes(")'"), `NAND pretty should use complement notation, got: ${nandP.pretty}`);
+    const norP = parseBooleanEquation('A ↓ B');
+    assert(norP.ok && norP.pretty.includes(")'"), `NOR pretty should use complement notation, got: ${norP.pretty}`);
+
+    const varNames = ['A', 'B', 'C'];
+    const targetVals = [0, 1, 1, 0, 1, 0, 0, 1];
+    const ones = [], zeros = [];
+    targetVals.forEach((v, i) => (v ? ones : zeros).push(i));
+    const spec = {
+      varNames,
+      outputs: [{
+        label: 'Sum', values: targetVals, ones, zeros, dontCares: [],
+        qmSop: runQuineMcCluskey(ones, 3, []),
+        qmPos: runQuineMcCluskey(zeros, 3, []),
+        sopEq: formatEquation(runQuineMcCluskey(ones, 3, []), varNames, 'sop'),
+        posEq: formatEquation(runQuineMcCluskey(zeros, 3, []), varNames, 'pos')
+      }]
+    };
+    for (const mode of ['opt', 'opt2', 'sop2', 'sop', 'nand', 'nor']) {
+      for (const form of ['sop', 'pos']) {
+        const forest = buildMinimizedForest(spec, mode, form);
+        const eq = (mode === 'sop2' || mode === 'sop')
+          ? (form === 'pos' ? spec.outputs[0].posEq : spec.outputs[0].sopEq)
+          : formatTreeEquation(forest.trees[0].tree, varNames);
+        const parsed = parseBooleanEquation(`Sum = ${eq}`, varNames);
+        assert(parsed.ok, `Round-trip failed for ${mode}/${form}: ${eq} (${parsed.error})`);
+        for (let r = 0; r < 8; r++) {
+          const env = { A: (r >> 2) & 1, B: (r >> 1) & 1, C: r & 1 };
+          assertEq(parsed.evalAst(parsed.ast, env), targetVals[r], `Mismatch for ${mode}/${form} row ${r}: ${eq}`);
+        }
+      }
+    }
+  });
+
   return results;
 }
 
