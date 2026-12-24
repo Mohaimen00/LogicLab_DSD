@@ -240,7 +240,7 @@ Download synthesis-ready **`design.vhd`** and an exhaustive self-checking **`tes
 | **Undo / Redo** | `Ctrl + Z` / `Ctrl + Y` (or `Ctrl + Shift + Z`) |
 | **Copy / Paste / Duplicate** | `Ctrl + C` / `Ctrl + V` / `Ctrl + D` |
 | **Disable magnet &amp; grid snap** | Hold `Ctrl` while dragging or wiring |
-| **Box multi-select** | `Ctrl + Drag` or `Shift + Drag` |
+| **Multi-select / Box select** | `Shift + Click` or `Shift + Drag` |
 | **Delete selected part or wire** | `Del` / `Backspace` or `Ctrl + Right Click` |
 | **Pan &amp; Zoom** | Two-finger trackpad scroll / pinch, `Ctrl + Wheel`, or drag empty canvas |
 | **Equation Bar** | `Enter` (Draw Equation) • `Shift + Enter` (Fill Table) |
@@ -263,9 +263,17 @@ Download synthesis-ready **`design.vhd`** and an exhaustive self-checking **`tes
 
 ## Getting Started
 
-* **Run Online (Recommended):** Open **[LogicLab DSD Live Simulation](https://mohaimen00.github.io/LogicLab_DSD/)** directly in any modern browser.
-* **Run Locally:** LogicLab DSD uses zero-build native ES modules, so serve the folder over HTTP (for example, `python3 -m http.server` or VS Code Live Server) and visit `index.html`.
-* **Run Unit Tests:** Open `tests/runner.html` in your browser (or run `node tests/logic.test.mjs`) to execute the pure logic test suite.
+Open **[LogicLab DSD Live Simulation](https://mohaimen00.github.io/LogicLab_DSD/)** directly in your browser — no installation required.
+
+<details>
+<summary><strong>For Developers: Run Locally &amp; Unit Tests</strong></summary>
+
+<br />
+
+* **Run Locally:** Serve the folder over HTTP (for example, `python3 -m http.server` or VS Code Live Server) and open `index.html`. *(Opening via `file://` is blocked by browser ES module rules.)*
+* **Run Unit Tests:** Open `tests/runner.html` over your local server, or run `node tests/logic.test.mjs`.
+
+</details>
 
 ---
 

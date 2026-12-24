@@ -699,8 +699,8 @@ function setupViewport(vpId, worldId, camObj, allowBoxSelect) {
       }
     }
 
-    // Ctrl+Drag or Shift+Drag on empty board -> marquee box multi-select
-    if (allowBoxSelect && !isTouch && e.button === 0 && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+    // Shift+Drag on empty board -> marquee box multi-select
+    if (allowBoxSelect && !isTouch && e.button === 0 && e.shiftKey) {
       const box = document.getElementById('marqueeBox');
       const boxPointerId = e.pointerId;
       const sx = e.clientX - rect.left;
@@ -738,7 +738,7 @@ function setupViewport(vpId, worldId, camObj, allowBoxSelect) {
         const wx1 = (Math.max(sx, cx) - camObj.x) / camObj.scale;
         const wy1 = (Math.max(sy, cy) - camObj.y) / camObj.scale;
 
-        if (!ue.ctrlKey && !ue.metaKey) state.selectedNodes.clear();
+        if (!ue.shiftKey) state.selectedNodes.clear();
         for (const n of state.nodes) {
           const d = getNodeDims(n);
           if (n.x + d.w >= wx0 && n.x <= wx1 && n.y + d.h >= wy0 && n.y <= wy1) {

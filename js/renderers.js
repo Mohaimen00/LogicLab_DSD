@@ -289,7 +289,7 @@ export function bindBoardElementEvents() {
       const id = Number(el.dataset.nodeId);
       state.selectedWireId = null;
 
-      const isMultiKey = e.ctrlKey || e.metaKey || e.shiftKey;
+      const isMultiKey = e.shiftKey;
       if (isMultiKey) {
         if (state.selectedNodes.has(id)) {
           state.selectedNodes.delete(id);
