@@ -6,7 +6,7 @@ import { parseBooleanEquation } from './parser.js';
 import { exprKey, buildMinimizedForest } from './optimizer.js';
 import {
   state, hooks, showToast, cloneCircuit, pushUndo, updateUndoButtons,
-  nextAvailableLabel, addNode, addWire, wireCommutative, wireMultiCommutative,
+  nextAvailableLabel, addNode, createsCycle, addWire, wireCommutative, wireMultiCommutative,
   updateGatePinCountUI, runAnalysis
 } from './state.js';
 import {
@@ -440,7 +440,9 @@ function fitDrawn() {
   const vp = document.getElementById('drawnViewport');
   const world = document.getElementById('drawnWorld');
   if (!state.nodes.length) {
-    state.camDrawn = { x: 40, y: 40, scale: 1 };
+    state.camDrawn.x = 40;
+    state.camDrawn.y = 40;
+    state.camDrawn.scale = 1;
     applyCamera(world, state.camDrawn);
     return;
   }
@@ -751,12 +753,37 @@ function setupViewport(vpId, worldId, camObj, allowBoxSelect) {
       return;
     }
 
+    // Click while magnetically snapped to a compatible pin -> connect immediately!
+    if (allowBoxSelect && !isTouch && e.button === 0 && state.wiring && state.magnetTarget && !(e.ctrlKey || e.metaKey)) {
+      const target = state.magnetTarget;
+      const fromId = state.wiring.isOut ? state.wiring.nodeId : target.nodeId;
+      const toId = state.wiring.isOut ? target.nodeId : state.wiring.nodeId;
+      const toPin = state.wiring.isOut ? target.pinIdx : state.wiring.pinIdx;
+      e.stopPropagation();
+      pushUndo();
+      if (addWire(fromId, toId, toPin)) {
+        state.appMode = 'circuit';
+        state.customSpec = null;
+        state.wiring = null;
+        state.magnetTarget = null;
+        onCircuitChanged();
+      } else {
+        state.undoStack.pop();
+        updateUndoButtons();
+        state.wiring = null;
+        state.magnetTarget = null;
+        renderCircuitBoard();
+      }
+      return;
+    }
+
     // Clear active selection only if something is selected (avoid unnecessary DOM rebuild on pan)
     if (allowBoxSelect && (isTouch || e.button === 0)) {
       if (state.selectedNodes.size > 0 || state.selectedWireId !== null || state.wiring !== null) {
         state.selectedNodes.clear();
         state.selectedWireId = null;
         state.wiring = null;
+        state.magnetTarget = null;
         renderCircuitBoard();
       }
     }
@@ -807,10 +834,33 @@ function setupViewport(vpId, worldId, camObj, allowBoxSelect) {
       if (!srcNode) return;
       const p1 = getPinPos(srcNode, state.wiring.isOut, state.wiring.pinIdx);
       const rect = vp.getBoundingClientRect();
-      const p2 = {
+      const rawP2 = {
         x: (e.clientX - rect.left - camObj.x) / camObj.scale,
         y: (e.clientY - rect.top - camObj.y) / camObj.scale
       };
+
+      // Magnetic snap to nearest compatible pin (deactivated while holding Ctrl)
+      const clearMagnetUI = () => {
+        document.querySelectorAll('.pin.magnet-target').forEach(el => el.classList.remove('magnet-target'));
+      };
+      let p2 = rawP2;
+      if (!(e.ctrlKey || e.metaKey)) {
+        const hit = findMagnetPin(rawP2.x, rawP2.y, state.wiring, 28);
+        if (hit) {
+          p2 = { x: hit.x, y: hit.y };
+          state.magnetTarget = { nodeId: hit.nodeId, isOut: hit.isOut, pinIdx: hit.pinIdx };
+          clearMagnetUI();
+          const pinEl = document.querySelector(`.pin[data-pin-node="${hit.nodeId}"][data-pin-out="${hit.isOut ? '1' : '0'}"][data-pin-idx="${hit.pinIdx}"]`);
+          if (pinEl) pinEl.classList.add('magnet-target');
+        } else {
+          state.magnetTarget = null;
+          clearMagnetUI();
+        }
+      } else {
+        state.magnetTarget = null;
+        clearMagnetUI();
+      }
+
       tmp.setAttribute('d', state.wiring.isOut ? computeOrthogonalPath(p1, p2) : computeOrthogonalPath(p2, p1));
     }
   });
@@ -826,6 +876,39 @@ function setupViewport(vpId, worldId, camObj, allowBoxSelect) {
   };
   vp.addEventListener('pointerup', endTouch);
   vp.addEventListener('pointercancel', endTouch);
+}
+
+function findMagnetPin(wx, wy, wiring, radius = 28) {
+  if (!wiring) return null;
+  let best = null;
+  let bestDist = radius;
+  const wantOut = !wiring.isOut;
+
+  for (const n of state.nodes) {
+    if (n.id === wiring.nodeId) continue;
+    if (wantOut) {
+      if (n.type === 'OUTPUT' || n.type === '7SEG') continue;
+      const pos = getPinPos(n, true, 0);
+      const d = Math.hypot(pos.x - wx, pos.y - wy);
+      if (d < bestDist && !createsCycle(n.id, wiring.nodeId)) {
+        bestDist = d;
+        best = { nodeId: n.id, isOut: true, pinIdx: 0, x: pos.x, y: pos.y };
+      }
+    } else {
+      if (n.type === 'INPUT' || n.type === 'CONST') continue;
+      const nIn = getNodeInCount(n);
+      if (createsCycle(wiring.nodeId, n.id)) continue;
+      for (let p = 0; p < nIn; p++) {
+        const pos = getPinPos(n, false, p);
+        const d = Math.hypot(pos.x - wx, pos.y - wy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { nodeId: n.id, isOut: false, pinIdx: p, x: pos.x, y: pos.y };
+        }
+      }
+    }
+  }
+  return best;
 }
 
 // Draggable split-pane resizer between Circuit Board (left) and Analysis Panel (right)
@@ -962,24 +1045,48 @@ function bindUiEvents() {
     reader.readAsText(file);
   });
 
-  // Lab-report SVG / PNG figure exports
-  const bindExportPair = (svgBtnId, pngBtnId, builder, baseName, emptyMsg) => {
-    document.getElementById(svgBtnId).addEventListener('click', () => {
-      const svg = builder();
-      if (!svg) { showToast(emptyMsg, 'warn'); return; }
-      downloadTextFile(`${baseName}.svg`, svg, 'image/svg+xml;charset=utf-8');
-      showToast(`Exported ${baseName}.svg`, 'ok');
+  // Lab-report PNG figure exports (2x resolution with theme selector modal)
+  const pngExportModal = document.getElementById('pngExportModal');
+  const pngExportTitle = document.getElementById('pngExportTitle');
+  let pendingPngExport = null;
+
+  const closePngExportModal = () => {
+    pendingPngExport = null;
+    pngExportModal.classList.add('hidden');
+  };
+
+  const openPngExportModal = (builder, baseName, title, emptyMsg) => {
+    if (!builder('current')) { showToast(emptyMsg, 'warn'); return; }
+    pendingPngExport = { builder, baseName, title };
+    pngExportTitle.textContent = `Export PNG — ${title}`;
+    pngExportModal.classList.remove('hidden');
+  };
+
+  document.getElementById('btnClosePngExport').addEventListener('click', closePngExportModal);
+  document.getElementById('btnCancelPngExport').addEventListener('click', closePngExportModal);
+  pngExportModal.addEventListener('click', (e) => { if (e.target === pngExportModal) closePngExportModal(); });
+  pngExportModal.querySelectorAll('[data-export-theme]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!pendingPngExport) return;
+      const themeMode = btn.dataset.exportTheme || 'current';
+      const suffix = themeMode === 'print-color' ? '-print-color' : (themeMode === 'print-bw' ? '-print-bw' : '');
+      const svg = pendingPngExport.builder(themeMode);
+      const filename = `${pendingPngExport.baseName}${suffix}.png`;
+      closePngExportModal();
+      if (svg) exportSvgAsPng(svg, filename, 2);
+      else showToast('Nothing available to export.', 'warn');
     });
+  });
+
+  const bindPngExport = (pngBtnId, builder, baseName, title, emptyMsg) => {
     document.getElementById(pngBtnId).addEventListener('click', () => {
-      const svg = builder();
-      if (!svg) { showToast(emptyMsg, 'warn'); return; }
-      exportSvgAsPng(svg, `${baseName}.png`, 2);
+      openPngExportModal(builder, baseName, title, emptyMsg);
     });
   };
-  bindExportPair('btnExportDrawnSvg', 'btnExportDrawnPng', buildBoardExportSvg, 'logiclab-board', 'Add parts to the board before exporting.');
-  bindExportPair('btnExportMinSvg', 'btnExportMinPng', buildMinExportSvg, 'logiclab-minimized', 'No minimized schematic available to export.');
-  bindExportPair('btnExportKmapSvg', 'btnExportKmapPng', buildKmapExportSvg, 'logiclab-kmap', 'No K-Map available to export.');
-  bindExportPair('btnExportWaveSvg', 'btnExportWavePng', buildWaveExportSvg, 'logiclab-waveform', 'No waveform available to export.');
+  bindPngExport('btnExportDrawnPng', buildBoardExportSvg, 'logiclab-board', 'Circuit Board', 'Add parts to the board before exporting.');
+  bindPngExport('btnExportMinPng', buildMinExportSvg, 'logiclab-minimized', 'Minimized Circuit', 'No minimized schematic available to export.');
+  bindPngExport('btnExportKmapPng', buildKmapExportSvg, 'logiclab-kmap', 'K-Map', 'No K-Map available to export.');
+  bindPngExport('btnExportWavePng', buildWaveExportSvg, 'logiclab-waveform', 'Timing Waveform', 'No waveform available to export.');
 
   // Multi-input gate pin count selector (2-In / 3-In / 4-In)
   document.querySelectorAll('[data-gate-pins]').forEach(btn => {
@@ -1107,7 +1214,7 @@ function bindUiEvents() {
     scheduleAutosave();
   });
 
-  // Waveform timing mode, vector order & playback controls
+  // Waveform timing mode & playback controls
   document.getElementById('btnWaveIdeal').addEventListener('click', () => {
     state.waveDelayMode = false;
     renderWaveformPanel();
@@ -1115,16 +1222,6 @@ function bindUiEvents() {
   });
   document.getElementById('btnWaveDelay').addEventListener('click', () => {
     state.waveDelayMode = true;
-    renderWaveformPanel();
-    scheduleAutosave();
-  });
-  document.getElementById('btnWaveBin').addEventListener('click', () => {
-    state.waveOrder = 'binary';
-    renderWaveformPanel();
-    scheduleAutosave();
-  });
-  document.getElementById('btnWaveGray').addEventListener('click', () => {
-    state.waveOrder = 'gray';
     renderWaveformPanel();
     scheduleAutosave();
   });
@@ -1261,7 +1358,9 @@ function bindUiEvents() {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.key === 'Escape') {
       state.wiring = null;
+      state.magnetTarget = null;
       guideModal.classList.add('hidden');
+      closePngExportModal();
       closeRename();
       renderCircuitBoard();
     } else if (e.key === 'Delete' || e.key === 'Backspace') {

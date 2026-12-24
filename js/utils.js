@@ -84,10 +84,3 @@ export function computeOrthogonalPath(p1, p2, laneOffset = 0) {
   const midY = Math.round((p1.y + p2.y) / 2 + (p1.y === p2.y ? 42 : 0) + laneOffset);
   return `M ${p1.x} ${p1.y} L ${p1.x + padX} ${p1.y} L ${p1.x + padX} ${midY} L ${p2.x - padX} ${midY} L ${p2.x - padX} ${p2.y} L ${p2.x} ${p2.y}`;
 }
-
-export function rowToWaveCycle(rowIdx, waveOrder = 'binary') {
-  if (waveOrder !== 'gray') return rowIdx;
-  let c = rowIdx;
-  for (let mask = c >> 1; mask > 0; mask >>= 1) c ^= mask;
-  return c;
-}

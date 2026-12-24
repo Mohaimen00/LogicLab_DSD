@@ -115,7 +115,6 @@
               Made by Mohaimen00
             </a>
             <div class="vp-controls">
-              <button id="btnExportDrawnSvg" class="btn btn-sm" title="Export Circuit Board as SVG">SVG</button>
               <button id="btnExportDrawnPng" class="btn btn-sm" title="Export Circuit Board as PNG">PNG</button>
               <div class="palette-sep" style="height:16px;"></div>
               <button id="btnZoomOutDrawn" class="btn btn-sm" title="Zoom Out">−</button>
@@ -156,7 +155,6 @@
               Made by Mohaimen00
             </a>
             <div class="vp-controls">
-              <button id="btnExportMinSvg" class="btn btn-sm" title="Export Minimized Schematic as SVG">SVG</button>
               <button id="btnExportMinPng" class="btn btn-sm" title="Export Minimized Schematic as PNG">PNG</button>
               <div class="palette-sep" style="height:16px;"></div>
               <button id="btnZoomOutMin" class="btn btn-sm" title="Zoom Out">−</button>
@@ -196,7 +194,6 @@
                 <button id="btnKmapSop" class="seg-btn active">SOP (1s)</button>
                 <button id="btnKmapPos" class="seg-btn">POS (0s)</button>
               </div>
-              <button id="btnExportKmapSvg" class="btn btn-sm" title="Export K-Map as SVG">SVG</button>
               <button id="btnExportKmapPng" class="btn btn-sm" title="Export K-Map as PNG">PNG</button>
             </div>
           </div>
@@ -222,12 +219,7 @@
                   <button id="btnWaveIdeal" class="seg-btn active">Ideal</button>
                   <button id="btnWaveDelay" class="seg-btn">Delay 1ns</button>
                 </div>
-                <div class="segmented" title="Vector transition order (Gray code flips 1 bit per step to expose static hazards)">
-                  <button id="btnWaveBin" class="seg-btn active">Binary</button>
-                  <button id="btnWaveGray" class="seg-btn">Gray</button>
-                </div>
                 <button id="btnWavePlay" class="btn btn-sm btn-primary" title="Animate cursor across all cycles and drive the Circuit Board">▶ Play</button>
-                <button id="btnExportWaveSvg" class="btn btn-sm" title="Export Waveform as SVG">SVG</button>
                 <button id="btnExportWavePng" class="btn btn-sm" title="Export Waveform as PNG">PNG</button>
               </div>
             </div>
@@ -292,60 +284,117 @@
         <strong id="guideModalTitle" style="font-size:14.5px;">LogicLab DSD — Quick Guide</strong>
         <button id="btnCloseGuide" class="btn btn-sm">✕ Close</button>
       </div>
-      <div class="modal-body">
-        <div class="guide-sec">
-          <h3>1. Building on the Circuit Board</h3>
-          <ul>
-            <li><strong>Combinational Rules:</strong> Supports 1 to 4 inputs (<span class="guide-kbd mono">A, B, C, D</span>). No feedback loops allowed (combinational only) — connecting an output back into an earlier input is automatically blocked.</li>
-            <li><strong>Multi-Input Gates (2–4 Inputs):</strong> Use the <span class="guide-kbd mono">2-In</span> / <span class="guide-kbd mono">3-In</span> / <span class="guide-kbd mono">4-In</span> selector in the palette to place 2-, 3-, or 4-input gates (<span class="mono">AND, OR, NAND, NOR, XOR, XNOR</span>) matching real-world ICs. Selecting existing gate(s) and clicking a pin count resizes them live.</li>
-            <li><strong>Trackpad &amp; Touch Gestures:</strong> Use two-finger scroll to pan smoothly, pinch-to-zoom (or <span class="guide-kbd">Ctrl</span> + wheel) to zoom at the cursor, and drag on empty canvas to pan.</li>
-            <li><strong>Shortcuts:</strong> <span class="guide-kbd">Ctrl+A</span> select all, <span class="guide-kbd">Ctrl+C</span> / <span class="guide-kbd">Ctrl+V</span> copy &amp; paste, <span class="guide-kbd">Ctrl+D</span> duplicate, <span class="guide-kbd">Ctrl+Z</span> / <span class="guide-kbd">Ctrl+Y</span> undo &amp; redo, <span class="guide-kbd">Ctrl</span> + Drag to box-select, and <span class="guide-kbd">Ctrl</span> + Right Click on any part or wire to delete it instantly (or press <span class="guide-kbd">Del</span>).</li>
-          </ul>
+      <div class="modal-body" style="gap:12px;">
+        <div class="guide-intro">
+          <div class="guide-step">
+            <strong>1. Build or Enter Logic</strong>
+            <span>Place gates on the board, load an example, type an equation, or edit the Truth Table.</span>
+          </div>
+          <div class="guide-step">
+            <strong>2. Inspect &amp; Minimize</strong>
+            <span>Check live K-Maps, cycle <span class="mono">0 → 1 → X</span> don't-cares, and pick any of 6 gate styles.</span>
+          </div>
+          <div class="guide-step">
+            <strong>3. Simulate &amp; Export</strong>
+            <span>Probe waveforms (Ideal or 1ns delay), export 2× PNG figures, Save JSON, or download VHDL.</span>
+          </div>
         </div>
 
-        <div class="guide-sec">
-          <h3>2. Equation-to-Circuit Parser</h3>
-          <ul>
-            <li>Type natural Boolean expressions such as <span class="guide-kbd mono">((a and b) xor c)</span>, <span class="guide-kbd mono">F = A'B + BC</span>, or your renamed board input labels in the equation bar.</li>
-            <li>Press <span class="guide-kbd">Enter</span> (or click <span class="guide-kbd">Draw Equation</span>) to place the exact gate structure onto the board, or <span class="guide-kbd">Shift+Enter</span> (or <span class="guide-kbd">Fill Table</span>) to populate the Truth Table &amp; K-Map directly.</li>
-          </ul>
+        <div class="guide-grid">
+          <div class="guide-card guide-sec">
+            <h3>1. Circuit Board &amp; Magnet</h3>
+            <ul>
+              <li>Supports <strong>1–4 inputs</strong> (<span class="mono">A–D</span>), <strong>2–4 input gates</strong>, <span class="mono">7-SEG</span>, and <span class="mono">CONST</span> (<span class="mono">VCC</span>/<span class="mono">GND</span>) nodes. Feedback loops are blocked.</li>
+              <li><strong>Magnet Snapping:</strong> When wiring, nearby compatible pins magnetically snap and glow green—click to connect. When dragging gates, parts snap cleanly to the grid and neighbor rows/columns with dashed guides.</li>
+              <li><strong>Hold <span class="guide-kbd">Ctrl</span></strong> while dragging or wiring to temporarily disable magnet &amp; grid snapping for free placement.</li>
+              <li><strong>Trackpad &amp; Touch:</strong> Two-finger scroll to pan, pinch (or <span class="guide-kbd">Ctrl</span>+wheel) to zoom at the cursor, or drag empty canvas to pan.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card guide-sec">
+            <h3>2. Equations &amp; Truth Table</h3>
+            <ul>
+              <li>Supports keywords (<span class="mono">AND, OR, NOT, NAND, NOR, XOR, XNOR</span>), symbols (<span class="mono">+, ·, ', !, ^, ⊕</span>), optional <span class="mono">F =</span> prefix, and renamed board input labels.</li>
+              <li>Press <span class="guide-kbd">Enter</span> to <strong>Draw Equation</strong> or <span class="guide-kbd">Shift+Enter</span> to <strong>Fill Table</strong>.</li>
+              <li>Click any Truth Table row to test those inputs live on the board and <span class="mono">7-SEG</span> display.</li>
+              <li><strong>Don't-Care (<span class="mono">X</span>):</strong> Click any output cell in the Truth Table or K-Map to cycle <span class="mono">0 → 1 → X</span>. Use <strong>Mark 10–15 as X (BCD)</strong> on 4-input <span class="mono">7-SEG</span> circuits.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card guide-sec">
+            <h3>3. K-Maps &amp; Minimization</h3>
+            <ul>
+              <li><strong>SOP / POS K-Maps:</strong> Textbook Gray-code wrap-around loops with overlap dots. Hover a term chip to highlight its group.</li>
+              <li><strong>6 Gate Styles:</strong> Minimized (Fewest Gates), Minimized (2-Input Only), 2-Input (SOP/POS), 2–4 Input (SOP/POS), NAND Only, and NOR Only.</li>
+              <li>The <strong>Minimized Boolean Equations</strong> update automatically to match the selected minimization method.</li>
+              <li>In the <strong>Minimized Circuit</strong> view, click any <span class="mono">A–D</span> rail badge to simulate live, or hover a gate to trace its upstream cone.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card guide-sec">
+            <h3>4. Waveform, VHDL &amp; Exports</h3>
+            <ul>
+              <li><strong>Waveform (Binary):</strong> Click any time slice or press <span class="guide-kbd">▶ Play</span> to probe the board live.</li>
+              <li><strong>Delay 1ns:</strong> Simulates 1 ns/gate unit delay and highlights <strong>static-1</strong>, <strong>static-0</strong>, and <strong>dynamic hazards</strong>.</li>
+              <li><strong>VHDL:</strong> Generates IEEE 1164 <span class="mono">design.vhd</span> (<strong>Dataflow</strong>, <strong>Behavioral</strong>, <strong>Structural</strong>) and self-checking <span class="mono">testbench.vhd</span>.</li>
+              <li><strong>Save &amp; PNG:</strong> Autosaves in browser; <strong>Save/Load</strong> <span class="mono">.json</span> files; export crisp <strong>2× PNG</strong> figures in <strong>As Is</strong>, <strong>Print-Ready Colored</strong>, or <strong>Print-Ready Black &amp; White</strong> themes.</li>
+            </ul>
+          </div>
         </div>
 
-        <div class="guide-sec">
-          <h3>3. Interactive Truth Table &amp; Karnaugh Maps</h3>
-          <ul>
-            <li>Click any row's input values in the <strong>Truth Table</strong> to test that state immediately on the Circuit Board and <span class="mono">7-SEG</span> display.</li>
-            <li>Click any output cell in the Truth Table or K-Map to cycle <span class="mono">0 → 1 → X</span> (don't-care) directly, then click <span class="guide-kbd">Build Circuit</span> to synthesize the simplified schematic.</li>
-            <li>Hover over any minimized term chip in the <strong>K-Map</strong> tab to highlight its exact loop and overlapping cells.</li>
-          </ul>
+        <div class="guide-card guide-sec">
+          <h3>Keyboard &amp; Mouse Shortcuts</h3>
+          <div class="guide-shortcuts">
+            <div class="guide-shortcut-row"><span>Select all parts</span><span class="guide-kbd">Ctrl + A</span></div>
+            <div class="guide-shortcut-row"><span>Undo / Redo</span><span><span class="guide-kbd">Ctrl + Z</span> / <span class="guide-kbd">Y</span></span></div>
+            <div class="guide-shortcut-row"><span>Copy / Paste / Duplicate</span><span><span class="guide-kbd">Ctrl + C</span> / <span class="guide-kbd">V</span> / <span class="guide-kbd">D</span></span></div>
+            <div class="guide-shortcut-row"><span>Disable magnet / snap</span><span class="guide-kbd">Hold Ctrl</span></div>
+            <div class="guide-shortcut-row"><span>Box multi-select</span><span class="guide-kbd">Ctrl/Shift + Drag</span></div>
+            <div class="guide-shortcut-row"><span>Delete part or wire</span><span><span class="guide-kbd">Ctrl + Right Click</span> / <span class="guide-kbd">Del</span></span></div>
+          </div>
         </div>
 
-        <div class="guide-sec">
-          <h3>4. Gate Styles &amp; Minimized Circuit</h3>
-          <ul>
-            <li>Use the <strong>Gate Style</strong> selector in the Minimized Circuit view to switch between <strong>Minimized (Fewest Gates)</strong>, <strong>Minimized (2-Input Only)</strong>, <strong>2-Input Gates (SOP / POS)</strong>, <strong>2-4 Input Gates (SOP / POS)</strong>, <strong>NAND Gates Only</strong>, and <strong>NOR Gates Only</strong>.</li>
-            <li>Toggle <strong>SOP</strong> / <strong>POS</strong> for SOP/POS gate styles, click any <span class="guide-kbd mono">A</span>–<span class="guide-kbd mono">D</span> input rail badge to toggle <span class="mono">0 / 1</span> and watch signals propagate live, and hover over any gate to trace its upstream fan-in cone.</li>
-            <li>Click <span class="guide-kbd">Build Circuit → Board</span> to replace the Circuit Board with the minimized schematic.</li>
-          </ul>
+        <div style="text-align:center;font-size:11.5px;color:var(--text-muted);">
+          LogicLab DSD — Created by <a href="https://github.com/Mohaimen00/LogicLab_DSD.git" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:700;">Mohaimen00</a>
         </div>
+      </div>
+    </div>
+  </div>
 
-        <div class="guide-sec">
-          <h3>5. Waveform Timing Diagram &amp; Hazards</h3>
-          <ul>
-            <li><strong>Ideal &amp; Unit-Delay Modes:</strong> Switch between zero-delay <strong>Ideal</strong> waves and <strong>Delay 1ns</strong> (1 ns/gate unit-delay simulation) with automatic <strong>static-1</strong>, <strong>static-0</strong>, and <strong>dynamic hazard</strong> highlighting.</li>
-            <li><strong>Binary &amp; Gray Ordering:</strong> Use <strong>Gray</strong> order to flip one input bit per cycle and expose textbook static hazards across unequal gate depths.</li>
-            <li><strong>Interactive Probing &amp; Playback:</strong> Click any time slice or press <span class="guide-kbd">▶ Play</span> to sweep the time cursor and watch the Circuit Board switches, LEDs, and 7-SEG display respond live.</li>
-          </ul>
+  <!-- ==================== PNG EXPORT THEME MODAL ==================== -->
+  <div id="pngExportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pngExportTitle">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <strong id="pngExportTitle" style="font-size:13.5px;">Export PNG</strong>
+        <button id="btnClosePngExport" class="btn btn-sm">✕</button>
+      </div>
+      <div class="modal-body" style="gap:12px;">
+        <p id="pngExportSubtitle" class="png-export-sub">Choose how to style your exported 2× PNG image:</p>
+        <div class="png-theme-grid">
+          <button type="button" class="png-theme-opt" data-export-theme="current">
+            <span class="png-theme-swatch swatch-current" aria-hidden="true"></span>
+            <span class="png-theme-meta">
+              <strong>As Is (Current Theme)</strong>
+              <span>Matches your active Light or Dark workspace theme.</span>
+            </span>
+          </button>
+          <button type="button" class="png-theme-opt" data-export-theme="print-color">
+            <span class="png-theme-swatch swatch-color" aria-hidden="true"></span>
+            <span class="png-theme-meta">
+              <strong>Print-Ready Colored</strong>
+              <span>Pure white background, dark ink, and crisp print colors for lab reports.</span>
+            </span>
+          </button>
+          <button type="button" class="png-theme-opt" data-export-theme="print-bw">
+            <span class="png-theme-swatch swatch-bw" aria-hidden="true"></span>
+            <span class="png-theme-meta">
+              <strong>Print-Ready Black &amp; White</strong>
+              <span>White background with black ink, distinct K-Map dash patterns &amp; geometric group markers.</span>
+            </span>
+          </button>
         </div>
-
-        <div class="guide-sec">
-          <h3>6. Save / Load, Lab Exports &amp; VHDL</h3>
-          <ul>
-            <li><strong>Persistence:</strong> Work autosaves automatically in your browser. Use <span class="guide-kbd">Save</span> / <span class="guide-kbd">Load</span> in the top bar to export or restore <span class="mono">.json</span> project files.</li>
-            <li><strong>Lab-Report Figures:</strong> Export standalone vector <span class="guide-kbd">SVG</span> or crisp 2× <span class="guide-kbd">PNG</span> images directly from the Circuit Board, Minimized Schematic, K-Map, and Waveform views.</li>
-            <li><strong>VHDL Export:</strong> Automatically generates clean IEEE 1164 <span class="guide-kbd mono">design.vhd</span> across <strong>Dataflow</strong> (<span class="mono">Boolean &lt;=</span>, <span class="mono">when / else</span>, <span class="mono">with / select</span>), <strong>Behavioral</strong> (<span class="mono">if / else</span>, <span class="mono">case / when</span>), and <strong>Structural</strong> modeling styles, plus a self-checking <span class="guide-kbd mono">testbench.vhd</span> ready to copy or download.</li>
-            <li>Created by <a href="https://github.com/Mohaimen00/LogicLab_DSD.git" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-weight:700;">Mohaimen00</a>.</li>
-          </ul>
+        <div style="display:flex; justify-content:flex-end; gap:6px;">
+          <button id="btnCancelPngExport" class="btn btn-sm">Cancel</button>
         </div>
       </div>
     </div>

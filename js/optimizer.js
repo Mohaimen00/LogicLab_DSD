@@ -574,3 +574,46 @@ export function buildMinimizedForest(a, mode, form) {
   const stats = countForestStats(bestTrees, needInv, true);
   return { trees, needInv, totalGates: stats.gates, enableShare: true };
 }
+
+// Convert any synthesized expression tree into clean, readable Boolean notation
+export function formatTreeEquation(tree, varNames) {
+  const prec = (n) => {
+    if (!n || n.op === 'CONST' || n.op === 'LIT') return 5;
+    if (n.op === 'NOT' || n.op === 'NAND_INV' || n.op === 'NOR_INV' || n.op === 'NAND' || n.op === 'NOR') return 4;
+    if (n.op === 'AND' || n.op === 'AND_N') return 3;
+    if (n.op === 'XOR' || n.op === 'XNOR') return 2;
+    return 1; // OR / OR_N
+  };
+
+  const render = (n, parentPrec = 0) => {
+    if (!n || n.op === 'CONST') return String(n && n.val ? 1 : 0);
+    if (n.op === 'LIT') {
+      const v = varNames[n.varIdx] ?? `X${n.varIdx}`;
+      return n.neg ? `${v}'` : v;
+    }
+    if (n.op === 'NOT' || n.op === 'NAND_INV' || n.op === 'NOR_INV') {
+      const ch = n.arg;
+      if (ch && ch.op === 'LIT' && !ch.neg) {
+        return `${varNames[ch.varIdx] ?? `X${ch.varIdx}`}'`;
+      }
+      if (ch && ch.op === 'CONST') return ch.val ? '0' : '1';
+      return `(${render(ch, 0)})'`;
+    }
+    const kids = n.args ? n.args : [n.left, n.right];
+    if (n.op === 'NAND') {
+      const inner = kids.map(k => render(k, 3)).join(' · ');
+      return `(${inner})'`;
+    }
+    if (n.op === 'NOR') {
+      const inner = kids.map(k => render(k, 1)).join(' + ');
+      return `(${inner})'`;
+    }
+    const myPrec = prec(n);
+    const sep = (n.op === 'AND' || n.op === 'AND_N') ? ' · '
+      : (n.op === 'XOR' ? ' ⊕ ' : (n.op === 'XNOR' ? ' ⊙ ' : ' + '));
+    const txt = kids.map(k => render(k, myPrec)).join(sep);
+    return myPrec < parentPrec ? `(${txt})` : txt;
+  };
+
+  return render(tree, 0);
+}

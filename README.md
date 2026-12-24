@@ -34,12 +34,12 @@
 | **Minimizer** | Exact Quine–McCluskey (with don't-cares) + `XOR`/`XNOR` factoring & shared sub-circuit synthesis across 6 gate styles with hover-to-trace schematics |
 | **Waveform Viewer** | Digital square-wave timing diagram (`10 ns/step`) with time-slice probing and live playback |
 | **VHDL Export** | One-click download of IEEE 1164 `design.vhd` (**Dataflow**, **Behavioral**, and compact **Structural**) plus self-checking `testbench.vhd` |
-| **Save & Exports** | Automatic browser autosave, `.json` project Save/Load, and standalone `SVG` / 2× `PNG` exports for Board, Minimized Schematic, K-Map, and Waveform |
+| **Save & Exports** | Automatic browser autosave, `.json` project Save/Load, and crisp 2× `PNG` exports for Board, Minimized Schematic, K-Map (with colored term chips & exact grouping shapes), and Waveform |
 
 ### 1. Interactive Combinational Circuit Board
 * **Complete Gate & I/O Library:** Place toggle `INPUT` switches (`A`–`D`), `OUTPUT` LEDs, a modular **`7-SEG`** display (`a`–`g` pins), and standard gates (`AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`, `XNOR`).
 * **Multi-Input Gates (`2–4` Inputs):** Switch between `2-In`, `3-In`, and `4-In` in the palette bar to place multi-input gates or resize selected gates live.
-* **Smart Wiring, Trackpad/Touch Gestures & CAD Controls:** Orthogonal auto-routing with solder junction dots, feedback loop protection, a draggable split-pane divider (double-click to reset), two-finger trackpad pan & pinch-to-zoom, 2-finger touch pinch-zoom, `Fit` zoom, `Undo`/`Redo` (`Ctrl+Z` / `Ctrl+Y`), `Ctrl+A`/`C`/`V`/`D`, multi-select (`Ctrl + Left Click` or `Ctrl/Shift + Drag`), quick delete (`Ctrl + Right Click` on parts or wires, or `Del`), reload example (`↻`), and **Dark** / **Light** themes.
+* **Smart Wiring, Magnet Snapping & Gestures:** Orthogonal auto-routing with solder junction dots, magnetic pin snapping (nearby compatible pins glow green during wiring) and grid/neighbor alignment guides while dragging—**hold `Ctrl`** to temporarily deactivate magnet & grid snapping. Also includes feedback loop protection, a draggable split-pane divider, two-finger trackpad pan & pinch-to-zoom, 2-finger touch pinch-zoom, `Fit` zoom, `Undo`/`Redo` (`Ctrl+Z` / `Ctrl+Y`), `Ctrl+A`/`C`/`V`/`D`, box-select (`Ctrl/Shift + Drag`), quick delete (`Ctrl + Right Click` on parts or wires, or `Del`), reload example (`↻`), and **Dark** / **Light** themes.
 
 ### 2. Natural Boolean Equation Parser
 * Supports readable keywords (`AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`, `XNOR` in any case), symbolic notation (`+`, `·`, `*`, `'`, `!`, `~`, `^`, `⊕`), optional `F =` prefix, and renamed board input labels with a live preview.
@@ -52,6 +52,7 @@
 ### 4. Smart Logic Minimization, 6 Gate Styles & Hover Tracing
 * Combines exact Quine–McCluskey minimization with automatic **`XOR` / `XNOR` parity factoring** and **multi-output sub-expression sharing** (reducing a Full Adder to just 5 gates), comparing original board gate count against minimized gate count.
 * Renders a textbook vertical bus-rail schematic (`A`, `A'`, `B`, `B'`, …) with non-overlapping routing channels, **interactive live simulation** (click any input badge to toggle `0`/`1` and light up active rails, wires, and output LEDs), and **hover-to-trace highlighting** (hovering over any gate dims unrelated paths and illuminates its full upstream fan-in cone back to the input rails).
+* Displays the minimized Boolean equation **matched to the selected minimization method** (e.g., `⊕` parity form for Minimized, NAND/NOR forms, or SOP/POS).
 * Synthesize minimized circuits onto the board using 6 gate styles:
   1. **Minimized (Fewest Gates) — *Default*** (full gate library + `XOR`/`XNOR` factoring + shared sub-circuits)
   2. **Minimized (2-Input Only)** (`XOR`/`XNOR` factoring + shared sub-circuits restricted to 2-input gates)
@@ -61,7 +62,7 @@
   6. **NOR Gates Only**
 
 ### 5. Waveform Timing Diagram, Unit-Delay & Hazard Detection
-* Plots digital square waves for all inputs and outputs across every input combination (`10 ns` per step) with **Binary** or **Gray-code** transition ordering.
+* Plots Binary digital square waves for all inputs and outputs across every input combination (`10 ns` per step).
 * Switch to **`Delay 1ns`** to simulate `1 ns/gate` unit propagation delay and automatically highlight **static-1**, **static-0**, and **dynamic hazards (glitches)**.
 * Click any time slice or press **`▶ Play`** to step through cycles and drive the Circuit Board live.
 
@@ -70,7 +71,7 @@
 
 ### 7. Project Persistence & Lab-Report Exports
 * **Autosave & JSON Projects:** Changes autosave automatically in `localStorage`. Use **`Save`** / **`Load`** in the top bar to export or restore validated `.json` circuit files (including custom truth tables and don't-cares).
-* **Standalone SVG & 2× PNG Figures:** Export crisp, theme-matched vector **`SVG`** or high-DPI **`PNG`** figures directly from the Circuit Board, Minimized Schematic, K-Map, and Waveform views for lab reports.
+* **2× PNG Lab-Report Figures:** Export crisp, theme-matched high-DPI **`PNG`** figures directly from the Circuit Board, Minimized Schematic, K-Map (including colored equation chips and exact rounded/open wrap-around grouping shapes), and Waveform views.
 
 ### 8. Built-In Examples
 Load 5 ready-made circuits from the top dropdown: **Redundant 6-Gate Circuit**, **Half Adder**, **Full Adder**, **2-to-1 Multiplexer**, and **BCD to 7-Segment Decoder**.

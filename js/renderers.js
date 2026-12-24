@@ -4,10 +4,10 @@ import { SEG7_PINS, LOOP_COLORS } from './constants.js';
 import {
   esc, isDontCare, normalizeBitVal, cycleBitVal, snap,
   getNodeInCount, getNodeDims, getPinPos, evalGateLogic,
-  computeOrthogonalPath, rowToWaveCycle
+  computeOrthogonalPath
 } from './utils.js';
 import { patternCovers, formatTerm } from './qm.js';
-import { exprKey, buildMinimizedForest } from './optimizer.js';
+import { exprKey, buildMinimizedForest, formatTreeEquation } from './optimizer.js';
 import { generateVhdlDesign, generateVhdlTestbench, highlightVhdl } from './vhdl.js';
 import { gateShapeSvg, seg7Svg, getKmapGeometry, axisSpans } from './svg-shapes.js';
 import {
@@ -66,6 +66,7 @@ export function renderBoardWires(ev = null) {
     wiresHtml += `<circle cx="${p1.x + 14}" cy="${p1.y}" r="3.2" fill="${isHigh ? 'var(--wire-1)' : 'var(--wire-0)'}"/>`;
   }
 
+  wiresHtml += `<g id="alignGuides"></g>`;
   wiresHtml += `<path id="tempWirePath" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="5 4" style="pointer-events:none;"/>`;
   wiresSvg.innerHTML = wiresHtml;
 
@@ -326,7 +327,18 @@ export function bindBoardElementEvents() {
       let moved = false;
       let rafId = 0;
 
-      const flushDragFrame = () => {
+      function renderAlignGuides(guides) {
+        const gEl = document.getElementById('alignGuides');
+        if (!gEl) return;
+        if (!guides || !guides.length) { gEl.innerHTML = ''; return; }
+        gEl.innerHTML = guides.map(g =>
+          g.type === 'v'
+            ? `<line class="align-guide" x1="${g.pos}" y1="${g.min}" x2="${g.pos}" y2="${g.max}"/>`
+            : `<line class="align-guide" x1="${g.min}" y1="${g.pos}" x2="${g.max}" y2="${g.pos}"/>`
+        ).join('');
+      }
+
+      const flushDragFrame = (guides = []) => {
         rafId = 0;
         for (const [sid, domEl] of dragEls.entries()) {
           const nd = state.nodes.find(n => n.id === sid);
@@ -336,7 +348,10 @@ export function bindBoardElementEvents() {
           }
         }
         renderBoardWires(dragEv);
+        renderAlignGuides(guides);
       };
+
+      let lastGuides = [];
 
       function onMove(me) {
         if (me.pointerId !== dragPointerId) return;
@@ -347,14 +362,85 @@ export function bindBoardElementEvents() {
           moved = true;
         }
         if (moved) {
-          for (const [sid, op] of origPos.entries()) {
-            const nd = state.nodes.find(n => n.id === sid);
-            if (nd) {
-              nd.x = snap(op.x + dx);
-              nd.y = snap(op.y + dy);
+          const freeMove = Boolean(me.ctrlKey || me.metaKey);
+          const guides = [];
+
+          if (freeMove) {
+            // Holding Ctrl disables grid snapping and magnetic alignment
+            for (const [sid, op] of origPos.entries()) {
+              const nd = state.nodes.find(n => n.id === sid);
+              if (nd) {
+                nd.x = Math.round(op.x + dx);
+                nd.y = Math.round(op.y + dy);
+              }
+            }
+          } else {
+            let snapDx = 0;
+            let snapDy = 0;
+            // Magnetic alignment to nearby unselected node rows/columns (when dragging a single part)
+            if (origPos.size === 1) {
+              const [onlyId, op] = Array.from(origPos.entries())[0];
+              const moving = state.nodes.find(n => n.id === onlyId);
+              if (moving) {
+                const rawX = op.x + dx;
+                const rawY = op.y + dy;
+                const md = getNodeDims(moving);
+                const mCx = rawX + md.w / 2;
+                const mCy = rawY + md.h / 2;
+                const snapThresh = 12;
+                let bestXDist = snapThresh + 1;
+                let bestYDist = snapThresh + 1;
+                let guideV = null;
+                let guideH = null;
+
+                for (const other of state.nodes) {
+                  if (other.id === onlyId) continue;
+                  const od = getNodeDims(other);
+                  const oCx = other.x + od.w / 2;
+                  const oCy = other.y + od.h / 2;
+
+                  const dLeft = Math.abs(rawX - other.x);
+                  if (dLeft < bestXDist) {
+                    bestXDist = dLeft;
+                    snapDx = other.x - rawX;
+                    guideV = { type: 'v', pos: other.x, min: Math.min(rawY, other.y) - 24, max: Math.max(rawY + md.h, other.y + od.h) + 24 };
+                  }
+                  const dCx = Math.abs(mCx - oCx);
+                  if (dCx < bestXDist) {
+                    bestXDist = dCx;
+                    snapDx = oCx - mCx;
+                    guideV = { type: 'v', pos: oCx, min: Math.min(rawY, other.y) - 24, max: Math.max(rawY + md.h, other.y + od.h) + 24 };
+                  }
+                  const dTop = Math.abs(rawY - other.y);
+                  if (dTop < bestYDist) {
+                    bestYDist = dTop;
+                    snapDy = other.y - rawY;
+                    guideH = { type: 'h', pos: other.y, min: Math.min(rawX, other.x) - 24, max: Math.max(rawX + md.w, other.x + od.w) + 24 };
+                  }
+                  const dCy = Math.abs(mCy - oCy);
+                  if (dCy < bestYDist) {
+                    bestYDist = dCy;
+                    snapDy = oCy - mCy;
+                    guideH = { type: 'h', pos: oCy, min: Math.min(rawX, other.x) - 24, max: Math.max(rawX + md.w, other.x + od.w) + 24 };
+                  }
+                }
+                moving.x = guideV ? Math.round(rawX + snapDx) : snap(rawX);
+                moving.y = guideH ? Math.round(rawY + snapDy) : snap(rawY);
+                if (guideV) guides.push(guideV);
+                if (guideH) guides.push(guideH);
+              }
+            } else {
+              for (const [sid, op] of origPos.entries()) {
+                const nd = state.nodes.find(n => n.id === sid);
+                if (nd) {
+                  nd.x = snap(op.x + dx);
+                  nd.y = snap(op.y + dy);
+                }
+              }
             }
           }
-          if (!rafId) rafId = requestAnimationFrame(flushDragFrame);
+          lastGuides = guides;
+          if (!rafId) rafId = requestAnimationFrame(() => flushDragFrame(lastGuides));
         }
       }
       function onUp(ue) {
@@ -364,7 +450,7 @@ export function bindBoardElementEvents() {
         window.removeEventListener('pointercancel', onUp);
         if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         if (moved) {
-          flushDragFrame();
+          flushDragFrame([]);
           hooks.scheduleAutosave();
         }
       }
@@ -493,7 +579,7 @@ export function renderTruthTablePanel() {
         for (let v = 0; v < a.inputNodes.length; v++) {
           a.inputNodes[v].value = (r >> (a.varNames.length - 1 - v)) & 1;
         }
-        state.waveCursor = rowToWaveCycle(r, state.waveOrder);
+        state.waveCursor = r;
         renderCircuitBoard();
         renderTruthTablePanel();
         if (state.leftTab === 'min') renderMinimizedPanel();
@@ -823,16 +909,23 @@ export function renderMinimizedPanel() {
           ? 'Build NOR → Board'
           : `Build ${form.toUpperCase()} → Board`)));
 
-  const eqRows = a.outputs.map(o => `
-    <div style="display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);">
-      <div class="mono" style="font-size:12px;font-weight:700;color:var(--text-primary);">
-        <span style="color:var(--accent);">${esc(o.label)}</span> = ${esc(form === 'pos' ? o.posEq : o.sopEq)}
-      </div>
-      <div class="mono" style="font-size:11px;color:var(--text-muted);">
-        ${form === 'pos' ? `SOP: ${esc(o.sopEq)}` : `POS: ${esc(o.posEq)}`}
-      </div>
-    </div>
-  `).join('');
+  const eqRows = trees.map(({ outObj: o, tree }) => {
+    const mainEq = (mode === 'sop2' || mode === 'sop')
+      ? (form === 'pos' ? o.posEq : o.sopEq)
+      : formatTreeEquation(tree, a.varNames);
+    const altLabel = (mode === 'sop2' || mode === 'sop')
+      ? (form === 'pos' ? `SOP: ${o.sopEq}` : `POS: ${o.posEq}`)
+      : (mainEq !== o.sopEq ? `SOP: ${o.sopEq}` : `POS: ${o.posEq}`);
+    return `
+      <div style="display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:7px;background:var(--bg-elevated);border:1px solid var(--border-color);">
+        <div class="mono" style="font-size:12px;font-weight:700;color:var(--text-primary);">
+          <span style="color:var(--accent);">${esc(o.label)}</span> = ${esc(mainEq)}
+        </div>
+        <div class="mono" style="font-size:11px;color:var(--text-muted);">
+          ${esc(altLabel)}
+        </div>
+      </div>`;
+  }).join('');
 
   host.innerHTML = `
     <div class="card" style="display:flex;flex-direction:column;gap:10px;">
@@ -861,7 +954,7 @@ export function renderMinimizedPanel() {
     </div>
 
     <div class="card" style="display:flex;flex-direction:column;gap:8px;">
-      <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Minimized Boolean Equations</div>
+      <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Minimized Boolean Equations — ${esc(styleNames[mode])}</div>
       ${eqRows}
     </div>`;
 
@@ -910,7 +1003,7 @@ export function toggleMinInputBit(varIdx) {
   }
   let row = 0;
   for (let i = 0; i < bits.length; i++) row = (row << 1) | (bits[i] ? 1 : 0);
-  state.waveCursor = rowToWaveCycle(row, state.waveOrder);
+  state.waveCursor = row;
   renderCircuitBoard();
   renderTruthTablePanel();
   renderMinimizedPanel();
@@ -1570,7 +1663,7 @@ export function buildWaveformData(a) {
   const cycles = 1 << nVars;
   const rowOrder = [];
   for (let c = 0; c < cycles; c++) {
-    rowOrder.push(state.waveOrder === 'gray' ? (c ^ (c >> 1)) : c);
+    rowOrder.push(c);
   }
 
   const inTracks = [];
@@ -1628,15 +1721,9 @@ export function renderWaveformPanel() {
   // Keep control active states in sync
   const bIdeal = document.getElementById('btnWaveIdeal');
   const bDelay = document.getElementById('btnWaveDelay');
-  const bBin = document.getElementById('btnWaveBin');
-  const bGray = document.getElementById('btnWaveGray');
   if (bIdeal && bDelay) {
     bIdeal.classList.toggle('active', !state.waveDelayMode);
     bDelay.classList.toggle('active', state.waveDelayMode);
-  }
-  if (bBin && bGray) {
-    bBin.classList.toggle('active', state.waveOrder !== 'gray');
-    bGray.classList.toggle('active', state.waveOrder === 'gray');
   }
 
   if (!a || a.tooManyVars || a.varNames.length === 0 || a.outputs.length === 0) {
@@ -1831,7 +1918,7 @@ export function renderWaveformPanel() {
   if (infoEl) infoEl.textContent = `t=${state.waveCursor * 10}ns | ${inSummary} → ${outSummary}${a.outputs.length > 4 ? ' …' : ''}`;
   if (hintEl) {
     if (wf.delayUnavailable) hintEl.textContent = 'Gate delay requires Circuit Board mode (click Build Circuit)';
-    else if (wf.delayActive) hintEl.textContent = `1 ns/gate unit delay (${state.waveOrder === 'gray' ? 'Gray' : 'Binary'} order) • Click any slice to probe`;
+    else if (wf.delayActive) hintEl.textContent = '1 ns/gate unit delay • Click any slice to probe';
     else hintEl.textContent = 'Click any time slice to probe on Circuit Board';
   }
 

@@ -12,6 +12,7 @@ export const state = {
   selectedNodes: new Set(),
   selectedWireId: null,
   wiring: null,       // { nodeId, isOut, pinIdx }
+  magnetTarget: null, // { nodeId, isOut, pinIdx } when magnetically snapped during wiring
   defaultGateInputs: 2, // 2 | 3 | 4
   leftTab: 'drawn',   // 'drawn' | 'min'
   rightTab: 'truth',  // 'truth' | 'kmap' | 'min' | 'wave' | 'vhdl'
@@ -26,7 +27,6 @@ export const state = {
   waveCursor: 0,
   waveTimer: null,
   waveDelayMode: false,
-  waveOrder: 'binary', // 'binary' | 'gray'
   selectedOutIdx: 0,
   hotTermIdx: -1,
   appMode: 'circuit', // 'circuit' | 'spec'

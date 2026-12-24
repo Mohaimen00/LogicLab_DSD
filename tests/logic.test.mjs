@@ -4,12 +4,11 @@
 import { runQuineMcCluskey, formatEquation } from '../js/qm.js';
 import { parseBooleanEquation } from '../js/parser.js';
 import {
-  buildMinimizedForest, buildCareMasksFromValues, buildVarMasks, evalTreeMask
+  buildMinimizedForest, buildCareMasksFromValues, buildVarMasks, evalTreeMask, formatTreeEquation
 } from '../js/optimizer.js';
 import {
   allocateVhdlPortIds, generateVhdlDesign, generateVhdlTestbench
 } from '../js/vhdl.js';
-import { rowToWaveCycle } from '../js/utils.js';
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -156,13 +155,33 @@ export function runAllTests() {
     }
   });
 
-  // 5. Gray-code inverse helper
-  test('Utils: rowToWaveCycle inverts binaryToGray for 1..4 variables', () => {
-    for (let c = 0; c < 16; c++) {
-      const g = c ^ (c >> 1);
-      assertEq(rowToWaveCycle(g, 'gray'), c, `gray inverse c=${c}`);
-      assertEq(rowToWaveCycle(c, 'binary'), c, `binary identity c=${c}`);
-    }
+  // 5. Minimized equation formatter matches selected minimization method
+  test('Optimizer: formatTreeEquation matches opt (XOR/Carry), nand, nor, and sop/pos', () => {
+    const varNames = ['A', 'B', 'C'];
+    const sumVals = [0, 1, 1, 0, 1, 0, 0, 1];
+    const carryVals = [0, 0, 0, 1, 0, 1, 1, 1];
+    const makeOut = (label, values) => {
+      const ones = [], zeros = [];
+      values.forEach((v, i) => (v ? ones : zeros).push(i));
+      return {
+        label, values, ones, zeros, dontCares: [],
+        qmSop: runQuineMcCluskey(ones, 3, []),
+        qmPos: runQuineMcCluskey(zeros, 3, [])
+      };
+    };
+    const fa = { varNames, outputs: [makeOut('Sum', sumVals), makeOut('Cout', carryVals)] };
+
+    const optF = buildMinimizedForest(fa, 'opt', 'sop');
+    const sumOptEq = formatTreeEquation(optF.trees[0].tree, varNames);
+    assert(sumOptEq.includes('⊕'), `Expected XOR in opt Sum eq: ${sumOptEq}`);
+
+    const nandF = buildMinimizedForest(fa, 'nand', 'sop');
+    const sumNandEq = formatTreeEquation(nandF.trees[0].tree, varNames);
+    assert(sumNandEq.includes(")'"), `Expected NAND complement notation: ${sumNandEq}`);
+
+    const norF = buildMinimizedForest(fa, 'nor', 'pos');
+    const sumNorEq = formatTreeEquation(norF.trees[0].tree, varNames);
+    assert(sumNorEq.includes(")'"), `Expected NOR complement notation: ${sumNorEq}`);
   });
 
   return results;

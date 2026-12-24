@@ -7,7 +7,7 @@ import {
 import {
   esc, normalizeBitVal, getNodeInCount, getNodeDims, getPinPos, computeOrthogonalPath
 } from './utils.js';
-import { patternCovers } from './qm.js';
+import { patternCovers, formatTerm } from './qm.js';
 import { gateShapeSvg, seg7Svg, getKmapGeometry, axisSpans } from './svg-shapes.js';
 import { state, hooks, showToast, pushUndo, evaluateCircuit } from './state.js';
 import { stopWavePlayback, renderWaveformPanel } from './renderers.js';
@@ -36,7 +36,6 @@ export function serializeProject() {
     minForm: state.minForm,
     kmapMode: state.kmapMode,
     waveDelayMode: state.waveDelayMode,
-    waveOrder: state.waveOrder,
     defaultGateInputs: state.defaultGateInputs,
     nodes: state.nodes.map(n => ({ ...n })),
     wires: state.wires.map(w => ({ ...w })),
@@ -198,7 +197,6 @@ export function validateAndLoadProject(raw, opts = {}) {
   if (raw.minForm === 'sop' || raw.minForm === 'pos') state.minForm = raw.minForm;
   if (raw.kmapMode === 'sop' || raw.kmapMode === 'pos') state.kmapMode = raw.kmapMode;
   if (typeof raw.waveDelayMode === 'boolean') state.waveDelayMode = raw.waveDelayMode;
-  if (raw.waveOrder === 'binary' || raw.waveOrder === 'gray') state.waveOrder = raw.waveOrder;
   if (raw.defaultGateInputs === 2 || raw.defaultGateInputs === 3 || raw.defaultGateInputs === 4) {
     state.defaultGateInputs = raw.defaultGateInputs;
   }
@@ -238,7 +236,118 @@ export function tryRestoreAutosave() {
 // =======================================================================
 // 15C. LAB-REPORT EXPORTS (STANDALONE VECTOR SVG & 2x PNG)
 // =======================================================================
-export function getThemeTokens() {
+export const PRINT_COLOR_TOKENS = {
+  '--bg-app': '#ffffff',
+  '--bg-panel': '#ffffff',
+  '--bg-elevated': '#f1f5f9',
+  '--bg-card': '#ffffff',
+  '--bg-canvas': '#ffffff',
+  '--bg-code': '#ffffff',
+  '--border-color': '#cbd5e1',
+  '--border-strong': '#64748b',
+  '--text-primary': '#0f172a',
+  '--text-secondary': '#334155',
+  '--text-muted': '#475569',
+  '--accent': '#1d4ed8',
+  '--accent-soft': 'rgba(29, 78, 216, 0.10)',
+  '--wire-0': '#64748b',
+  '--wire-1': '#047857',
+  '--wire-1-bg': 'rgba(4, 120, 87, 0.12)',
+  '--wire-sel': '#1d4ed8',
+  '--gate-fill': '#ffffff',
+  '--gate-stroke': '#0f172a',
+  '--gate-text': '#0f172a',
+  '--pin-bg': '#ffffff',
+  '--pin-border': '#0f172a',
+  '--seg-bg': '#0f172a',
+  '--seg-on': '#ef4444',
+  '--seg-off': '#334155',
+  '--edit-color': '#b45309',
+  '--edit-soft': 'rgba(180, 83, 9, 0.12)',
+  '--danger': '#b91c1c',
+  '--danger-soft': 'rgba(185, 28, 28, 0.12)'
+};
+
+export const PRINT_BW_TOKENS = {
+  '--bg-app': '#ffffff',
+  '--bg-panel': '#ffffff',
+  '--bg-elevated': '#f1f5f9',
+  '--bg-card': '#ffffff',
+  '--bg-canvas': '#ffffff',
+  '--bg-code': '#ffffff',
+  '--border-color': '#334155',
+  '--border-strong': '#000000',
+  '--text-primary': '#000000',
+  '--text-secondary': '#1f2937',
+  '--text-muted': '#4b5563',
+  '--accent': '#000000',
+  '--accent-soft': 'rgba(0, 0, 0, 0.06)',
+  '--wire-0': '#64748b',
+  '--wire-1': '#000000',
+  '--wire-1-bg': 'rgba(0, 0, 0, 0.09)',
+  '--wire-sel': '#000000',
+  '--gate-fill': '#ffffff',
+  '--gate-stroke': '#000000',
+  '--gate-text': '#000000',
+  '--pin-bg': '#ffffff',
+  '--pin-border': '#000000',
+  '--seg-bg': '#ffffff',
+  '--seg-on': '#000000',
+  '--seg-off': '#e5e7eb',
+  '--edit-color': '#000000',
+  '--edit-soft': 'rgba(0, 0, 0, 0.12)',
+  '--danger': '#000000',
+  '--danger-soft': 'rgba(0, 0, 0, 0.16)'
+};
+
+const BW_LOOP_STYLES = [
+  { stroke: '#000000', fill: 'rgba(0,0,0,0.035)', dash: 'none', shape: 'circle-solid' },
+  { stroke: '#000000', fill: 'rgba(0,0,0,0.035)', dash: '7 4', shape: 'circle-open' },
+  { stroke: '#000000', fill: 'rgba(0,0,0,0.035)', dash: '2 3', shape: 'square' },
+  { stroke: '#000000', fill: 'rgba(0,0,0,0.035)', dash: '10 3 2 3', shape: 'triangle' },
+  { stroke: '#000000', fill: 'rgba(0,0,0,0.035)', dash: '12 4', shape: 'diamond' },
+  { stroke: '#000000', fill: 'rgba(0,0,0,0.035)', dash: '5 2 2 2', shape: 'cross' }
+];
+
+function renderBwMarkerSvg(shape, cx, cy, r = 3.4) {
+  switch (shape) {
+    case 'circle-open':
+      return `<circle cx="${cx}" cy="${cy}" r="${(r - 0.3).toFixed(1)}" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>`;
+    case 'square': {
+      const s = (r - 0.3) * 2;
+      return `<rect x="${(cx - r + 0.3).toFixed(1)}" y="${(cy - r + 0.3).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" fill="#000000"/>`;
+    }
+    case 'triangle':
+      return `<polygon points="${cx},${(cy - r - 0.3).toFixed(1)} ${(cx + r + 0.2).toFixed(1)},${(cy + r - 0.2).toFixed(1)} ${(cx - r - 0.2).toFixed(1)},${(cy + r - 0.2).toFixed(1)}" fill="#000000"/>`;
+    case 'diamond':
+      return `<polygon points="${cx},${(cy - r - 0.4).toFixed(1)} ${(cx + r + 0.4).toFixed(1)},${cy} ${cx},${(cy + r + 0.4).toFixed(1)} ${(cx - r - 0.4).toFixed(1)},${cy}" fill="#000000"/>`;
+    case 'cross':
+      return `<line x1="${(cx - r).toFixed(1)}" y1="${(cy - r).toFixed(1)}" x2="${(cx + r).toFixed(1)}" y2="${(cy + r).toFixed(1)}" stroke="#000000" stroke-width="1.7" stroke-linecap="round"/><line x1="${(cx + r).toFixed(1)}" y1="${(cy - r).toFixed(1)}" x2="${(cx - r).toFixed(1)}" y2="${(cy + r).toFixed(1)}" stroke="#000000" stroke-width="1.7" stroke-linecap="round"/>`;
+    case 'circle-solid':
+    default:
+      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#000000"/>`;
+  }
+}
+
+function sanitizeSvgForBw(svgMarkup) {
+  return svgMarkup
+    .replace(/#f59e0b/gi, '#000000')
+    .replace(/#d97706/gi, '#000000')
+    .replace(/#ef4444/gi, '#000000')
+    .replace(/#dc2626/gi, '#000000')
+    .replace(/#10b981/gi, '#000000')
+    .replace(/#059669/gi, '#000000')
+    .replace(/#047857/gi, '#000000')
+    .replace(/#3b82f6/gi, '#000000')
+    .replace(/#2563eb/gi, '#000000')
+    .replace(/#7c3aed/gi, '#000000')
+    .replace(/#0891b2/gi, '#000000')
+    .replace(/fill="#0f172a"/gi, 'fill="#ffffff"');
+}
+
+export function getThemeTokens(themeMode = 'current') {
+  if (themeMode === 'print-color') return { ...PRINT_COLOR_TOKENS };
+  if (themeMode === 'print-bw') return { ...PRINT_BW_TOKENS };
   const cs = getComputedStyle(document.documentElement);
   const names = [
     '--bg-app', '--bg-panel', '--bg-elevated', '--bg-card', '--bg-canvas', '--bg-code',
@@ -254,8 +363,8 @@ export function getThemeTokens() {
   return map;
 }
 
-export function resolveCssVarsInSvg(svgMarkup) {
-  const tokens = getThemeTokens();
+export function resolveCssVarsInSvg(svgMarkup, themeMode = 'current') {
+  const tokens = getThemeTokens(themeMode);
   return svgMarkup.replace(/var\((--[a-zA-Z0-9_-]+)\)/g, (full, name) => tokens[name] || full);
 }
 
@@ -303,8 +412,9 @@ export function exportSvgAsPng(svgString, filename, scale = 2) {
   img.src = dataUrl;
 }
 
-export function buildBoardExportSvg() {
+export function buildBoardExportSvg(themeMode = 'current') {
   if (!state.nodes.length) return null;
+  const isBw = themeMode === 'print-bw';
   const ev = evaluateCircuit();
   const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
 
@@ -337,7 +447,9 @@ export function buildBoardExportSvg() {
     const lane = srcTrunkOrder.get(w.from) || 0;
     const d = computeOrthogonalPath(p1, p2, lane);
     const isHigh = ev.vals.get(src.id) === 1;
-    body += `<path d="${d}" fill="none" stroke="${isHigh ? 'var(--wire-1)' : 'var(--wire-0)'}" stroke-width="${isHigh ? 2.6 : 2.1}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const wStroke = isBw ? (isHigh ? '#000000' : '#64748b') : (isHigh ? 'var(--wire-1)' : 'var(--wire-0)');
+    const wWidth = isBw ? (isHigh ? 2.8 : 1.6) : (isHigh ? 2.6 : 2.1);
+    body += `<path d="${d}" fill="none" stroke="${wStroke}" stroke-width="${wWidth}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
   for (const [sid, cnt] of srcCounts.entries()) {
     if (cnt < 2) continue;
@@ -345,7 +457,8 @@ export function buildBoardExportSvg() {
     if (!src) continue;
     const p1 = getPinPos(src, true, 0);
     const isHigh = ev.vals.get(sid) === 1;
-    body += `<circle cx="${p1.x + 14}" cy="${p1.y}" r="3.2" fill="${isHigh ? 'var(--wire-1)' : 'var(--wire-0)'}"/>`;
+    const dFill = isBw ? (isHigh ? '#000000' : '#64748b') : (isHigh ? 'var(--wire-1)' : 'var(--wire-0)');
+    body += `<circle cx="${p1.x + 14}" cy="${p1.y}" r="3.2" fill="${dFill}"/>`;
   }
 
   for (const n of state.nodes) {
@@ -354,19 +467,31 @@ export function buildBoardExportSvg() {
     body += `<g transform="translate(${n.x},${n.y})">`;
 
     if (n.type === 'INPUT') {
-      body += `<rect width="${w}" height="${h}" rx="8" fill="var(--gate-fill)" stroke="${val ? 'var(--wire-1)' : 'var(--gate-stroke)'}" stroke-width="2"/>`;
+      const boxStroke = isBw ? '#000000' : (val ? 'var(--wire-1)' : 'var(--gate-stroke)');
+      const badgeFill = isBw ? (val ? '#000000' : '#ffffff') : (val ? 'var(--wire-1)' : 'var(--bg-elevated)');
+      const badgeStroke = isBw ? '#000000' : (val ? 'var(--wire-1)' : 'var(--border-strong)');
+      const badgeTxt = isBw ? (val ? '#ffffff' : '#000000') : (val ? '#ffffff' : 'var(--text-secondary)');
+      body += `<rect width="${w}" height="${h}" rx="8" fill="var(--gate-fill)" stroke="${boxStroke}" stroke-width="2"/>`;
       body += `<text x="10" y="${h / 2 + 4.5}" font-family="monospace" font-size="13" font-weight="800" fill="var(--gate-text)">${esc(n.label)}</text>`;
-      body += `<rect x="${w - 35}" y="9" width="26" height="24" rx="5" fill="${val ? 'var(--wire-1)' : 'var(--bg-elevated)'}" stroke="${val ? 'var(--wire-1)' : 'var(--border-strong)'}" stroke-width="1"/>`;
-      body += `<text x="${w - 22}" y="${h / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="800" fill="${val ? '#ffffff' : 'var(--text-secondary)'}">${val ? '1' : '0'}</text>`;
+      body += `<rect x="${w - 35}" y="9" width="26" height="24" rx="5" fill="${badgeFill}" stroke="${badgeStroke}" stroke-width="1.2"/>`;
+      body += `<text x="${w - 22}" y="${h / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="800" fill="${badgeTxt}">${val ? '1' : '0'}</text>`;
     } else if (n.type === 'CONST') {
-      body += `<rect width="${w}" height="${h}" rx="8" fill="var(--gate-fill)" stroke="${val ? 'var(--wire-1)' : 'var(--gate-stroke)'}" stroke-width="2"/>`;
+      const boxStroke = isBw ? '#000000' : (val ? 'var(--wire-1)' : 'var(--gate-stroke)');
+      const badgeFill = isBw ? (val ? '#000000' : '#ffffff') : (val ? 'var(--wire-1)' : 'var(--bg-elevated)');
+      const badgeStroke = isBw ? '#000000' : (val ? 'var(--wire-1)' : 'var(--border-strong)');
+      const badgeTxt = isBw ? (val ? '#ffffff' : '#000000') : (val ? '#ffffff' : 'var(--text-secondary)');
+      body += `<rect width="${w}" height="${h}" rx="8" fill="var(--gate-fill)" stroke="${boxStroke}" stroke-width="2"/>`;
       body += `<text x="8" y="${h / 2 + 3.5}" font-family="monospace" font-size="10" font-weight="800" fill="var(--text-muted)">${val ? 'VCC' : 'GND'}</text>`;
-      body += `<rect x="${w - 33}" y="8" width="26" height="24" rx="5" fill="${val ? 'var(--wire-1)' : 'var(--bg-elevated)'}" stroke="${val ? 'var(--wire-1)' : 'var(--border-strong)'}" stroke-width="1"/>`;
-      body += `<text x="${w - 20}" y="${h / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="800" fill="${val ? '#ffffff' : 'var(--text-secondary)'}">${val ? '1' : '0'}</text>`;
+      body += `<rect x="${w - 33}" y="8" width="26" height="24" rx="5" fill="${badgeFill}" stroke="${badgeStroke}" stroke-width="1.2"/>`;
+      body += `<text x="${w - 20}" y="${h / 2 + 4.5}" text-anchor="middle" font-family="monospace" font-size="12.5" font-weight="800" fill="${badgeTxt}">${val ? '1' : '0'}</text>`;
     } else if (n.type === 'OUTPUT') {
-      body += `<rect width="${w}" height="${h}" rx="8" fill="var(--gate-fill)" stroke="${val ? 'var(--wire-1)' : 'var(--gate-stroke)'}" stroke-width="2"/>`;
-      body += `<circle cx="21" cy="${h / 2}" r="12" fill="${val ? '#f59e0b' : 'var(--bg-elevated)'}" stroke="${val ? '#d97706' : 'var(--border-strong)'}" stroke-width="2"/>`;
-      body += `<text x="21" y="${h / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="800" fill="${val ? '#0f172a' : 'var(--text-muted)'}">${val ? '1' : '0'}</text>`;
+      const boxStroke = isBw ? '#000000' : (val ? 'var(--wire-1)' : 'var(--gate-stroke)');
+      const ledFill = isBw ? (val ? '#000000' : '#ffffff') : (val ? '#f59e0b' : 'var(--bg-elevated)');
+      const ledStroke = isBw ? '#000000' : (val ? '#d97706' : 'var(--border-strong)');
+      const ledTxt = isBw ? (val ? '#ffffff' : '#000000') : (val ? '#0f172a' : 'var(--text-muted)');
+      body += `<rect width="${w}" height="${h}" rx="8" fill="var(--gate-fill)" stroke="${boxStroke}" stroke-width="2"/>`;
+      body += `<circle cx="21" cy="${h / 2}" r="12" fill="${ledFill}" stroke="${ledStroke}" stroke-width="2"/>`;
+      body += `<text x="21" y="${h / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="800" fill="${ledTxt}">${val ? '1' : '0'}</text>`;
       body += `<text x="${w - 10}" y="${h / 2 + 4.5}" text-anchor="end" font-family="monospace" font-size="13" font-weight="800" fill="var(--gate-text)">${esc(n.label)}</text>`;
     } else if (n.type === '7SEG') {
       const segs = ev.segVals.get(n.id) || [0, 0, 0, 0, 0, 0, 0];
@@ -376,9 +501,9 @@ export function buildBoardExportSvg() {
       for (let p = 0; p < 7; p++) {
         body += `<text x="9" y="${padPin + p * stepPin + 3.5}" font-family="monospace" font-size="10" font-weight="800" fill="${segs[p] ? 'var(--seg-on)' : 'var(--text-secondary)'}">${SEG7_PINS[p]}</text>`;
       }
-      body += `<rect x="24" y="6" width="${w - 32}" height="${h - 12}" rx="7" fill="var(--seg-bg)" stroke="#334155" stroke-width="1.5"/>`;
+      body += `<rect x="24" y="6" width="${w - 32}" height="${h - 12}" rx="7" fill="var(--seg-bg)" stroke="${isBw ? '#000000' : '#334155'}" stroke-width="1.5"/>`;
       body += `<g transform="translate(36, 26)">${seg7Svg(segs)}</g>`;
-      body += `<text x="${24 + (w - 32) / 2}" y="${h - 18}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="#94a3b8">7-SEG</text>`;
+      body += `<text x="${24 + (w - 32) / 2}" y="${h - 18}" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="700" fill="${isBw ? '#000000' : '#94a3b8'}">7-SEG</text>`;
     } else {
       body += gateShapeSvg(n.type, w, h, getNodeInCount(n));
     }
@@ -389,11 +514,15 @@ export function buildBoardExportSvg() {
       const pos = getPinPos(n, false, p);
       const wObj = state.wires.find(ww => ww.to === n.id && ww.toPin === p);
       const pinHigh = wObj && ev.vals.get(wObj.from) === 1;
-      body += `<circle cx="${pos.x - n.x}" cy="${pos.y - n.y}" r="5" fill="${pinHigh ? 'var(--wire-1)' : 'var(--pin-bg)'}" stroke="${pinHigh ? 'var(--wire-1)' : 'var(--pin-border)'}" stroke-width="2"/>`;
+      const pFill = isBw ? (pinHigh ? '#000000' : '#ffffff') : (pinHigh ? 'var(--wire-1)' : 'var(--pin-bg)');
+      const pStroke = isBw ? '#000000' : (pinHigh ? 'var(--wire-1)' : 'var(--pin-border)');
+      body += `<circle cx="${pos.x - n.x}" cy="${pos.y - n.y}" r="5" fill="${pFill}" stroke="${pStroke}" stroke-width="2"/>`;
     }
     if (n.type !== 'OUTPUT' && n.type !== '7SEG') {
       const pos = getPinPos(n, true, 0);
-      body += `<circle cx="${pos.x - n.x}" cy="${pos.y - n.y}" r="5" fill="${val ? 'var(--wire-1)' : 'var(--pin-bg)'}" stroke="${val ? 'var(--wire-1)' : 'var(--pin-border)'}" stroke-width="2"/>`;
+      const pFill = isBw ? (val ? '#000000' : '#ffffff') : (val ? 'var(--wire-1)' : 'var(--pin-bg)');
+      const pStroke = isBw ? '#000000' : (val ? 'var(--wire-1)' : 'var(--pin-border)');
+      body += `<circle cx="${pos.x - n.x}" cy="${pos.y - n.y}" r="5" fill="${pFill}" stroke="${pStroke}" stroke-width="2"/>`;
     }
 
     body += `</g>`;
@@ -403,10 +532,10 @@ export function buildBoardExportSvg() {
   <rect width="${svgW}" height="${svgH}" fill="var(--bg-canvas)"/>
   <g transform="translate(${pad - minX},${pad - minY})">${body}</g>
 </svg>`;
-  return resolveCssVarsInSvg(rawSvg);
+  return resolveCssVarsInSvg(rawSvg, themeMode);
 }
 
-export function buildMinExportSvg() {
+export function buildMinExportSvg(themeMode = 'current') {
   const svgEl = document.getElementById('minPreviewSvg');
   if (!svgEl || !svgEl.innerHTML.trim()) return null;
   const w = Number(svgEl.getAttribute('width')) || 600;
@@ -414,18 +543,53 @@ export function buildMinExportSvg() {
   const pad = 24;
   const svgW = w + pad * 2;
   const svgH = h + pad * 2;
+  const inner = themeMode === 'print-bw' ? sanitizeSvgForBw(svgEl.innerHTML) : svgEl.innerHTML;
   const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">
   <rect width="${svgW}" height="${svgH}" fill="var(--bg-canvas)"/>
-  <g transform="translate(${pad},${pad})">${svgEl.innerHTML}</g>
+  <g transform="translate(${pad},${pad})">${inner}</g>
 </svg>`;
-  return resolveCssVarsInSvg(rawSvg);
+  return resolveCssVarsInSvg(rawSvg, themeMode);
 }
 
-export function buildKmapExportSvg() {
+function buildRoundedOpenRectPath(left, top, right, bottom, radius, openTop, openRight, openBottom, openLeft) {
+  const w = Math.max(6, right - left);
+  const h = Math.max(6, bottom - top);
+  const maxR = Math.min(radius, w / 2 - 0.5, h / 2 - 0.5);
+  const rTL = (openTop || openLeft) ? 0 : maxR;
+  const rTR = (openTop || openRight) ? 0 : maxR;
+  const rBR = (openBottom || openRight) ? 0 : maxR;
+  const rBL = (openBottom || openLeft) ? 0 : maxR;
+
+  let fillD = `M ${left + rTL} ${top} L ${right - rTR} ${top}`;
+  if (rTR > 0) fillD += ` Q ${right} ${top} ${right} ${top + rTR}`;
+  fillD += ` L ${right} ${bottom - rBR}`;
+  if (rBR > 0) fillD += ` Q ${right} ${bottom} ${right - rBR} ${bottom}`;
+  fillD += ` L ${left + rBL} ${bottom}`;
+  if (rBL > 0) fillD += ` Q ${left} ${bottom} ${left} ${bottom - rBL}`;
+  fillD += ` L ${left} ${top + rTL}`;
+  if (rTL > 0) fillD += ` Q ${left} ${top} ${left + rTL} ${top}`;
+  fillD += ' Z';
+
+  const segs = [];
+  if (!openTop) segs.push(`M ${left + rTL} ${top} L ${right - rTR} ${top}`);
+  if (rTR > 0) segs.push(`M ${right - rTR} ${top} Q ${right} ${top} ${right} ${top + rTR}`);
+  if (!openRight) segs.push(`M ${right} ${top + rTR} L ${right} ${bottom - rBR}`);
+  if (rBR > 0) segs.push(`M ${right} ${bottom - rBR} Q ${right} ${bottom} ${right - rBR} ${bottom}`);
+  if (!openBottom) segs.push(`M ${right - rBR} ${bottom} L ${left + rBL} ${bottom}`);
+  if (rBL > 0) segs.push(`M ${left + rBL} ${bottom} Q ${left} ${bottom} ${left} ${bottom - rBL}`);
+  if (!openLeft) segs.push(`M ${left} ${bottom - rBL} L ${left} ${top + rTL}`);
+  if (rTL > 0) segs.push(`M ${left} ${top + rTL} Q ${left} ${top} ${left + rTL} ${top}`);
+
+  return { fillD, strokeD: segs.join(' ') };
+}
+
+export function buildKmapExportSvg(themeMode = 'current') {
   const a = state.analysis;
   if (!a || a.tooManyVars || a.varNames.length === 0 || a.outputs.length === 0) return null;
   const outObj = a.outputs[state.selectedOutIdx];
   if (!outObj) return null;
+  const isBw = themeMode === 'print-bw';
+  const palette = isBw ? BW_LOOP_STYLES : LOOP_COLORS;
   const mode = state.kmapMode;
   const qm = mode === 'sop' ? outObj.qmSop : outObj.qmPos;
   const eqStr = mode === 'sop' ? outObj.sopEq : outObj.posEq;
@@ -439,11 +603,64 @@ export function buildKmapExportSvg() {
   const gridW = nCols * geom.cellW;
   const gridH = nRows * geom.cellH;
   const pad = 24;
-  const titleH = 44;
-  const ox = pad + hdrW;
-  const oy = pad + titleH + hdrH;
-  const svgW = Math.max(360, pad * 2 + hdrW + gridW);
-  const svgH = pad * 2 + titleH + hdrH + gridH;
+  const contentMinW = Math.max(400, hdrW + gridW);
+
+  // Build wrapped equation chips matching the live K-Map UI (with B&W geometric markers in print-bw)
+  const eqStartY = pad + 26;
+  const labelPrefix = `${outObj.label} =`;
+  const prefixW = Math.max(32, labelPrefix.length * 7.8 + 10);
+  let chipX = pad + prefixW;
+  let chipY = eqStartY;
+  const chipH = 22;
+  const rowGap = 6;
+  const opStr = mode === 'sop' ? '+' : '·';
+  let eqChipsSvg = `<text x="${pad}" y="${chipY + 15}" font-family="monospace" font-size="12.5" font-weight="800" fill="var(--text-primary)">${esc(labelPrefix)}</text>`;
+
+  if (qm.isConst) {
+    const txt = `${eqStr} (constant)`;
+    const cw = Math.max(76, txt.length * 7.4 + 20);
+    const cFill = isBw ? '#ffffff' : 'var(--accent-soft)';
+    const cStroke = isBw ? '#000000' : 'var(--accent)';
+    const cText = isBw ? '#000000' : 'var(--accent)';
+    eqChipsSvg += `<rect x="${chipX}" y="${chipY}" width="${cw}" height="${chipH}" rx="6" fill="${cFill}" stroke="${cStroke}" stroke-width="1.4"/>`;
+    eqChipsSvg += `<text x="${chipX + 10}" y="${chipY + 15}" font-family="monospace" font-size="11.5" font-weight="700" fill="${cText}">${esc(txt)}</text>`;
+    chipY += chipH;
+  } else {
+    qm.implicants.forEach((imp, idx) => {
+      const col = palette[idx % palette.length];
+      const txt = formatTerm(imp.pattern, a.varNames, mode);
+      const cw = Math.max(isBw ? 44 : 42, txt.length * 7.6 + (isBw ? 28 : 26));
+      const opW = idx < qm.implicants.length - 1 ? 18 : 0;
+      if (chipX > pad + prefixW && chipX + cw + opW > pad + contentMinW) {
+        chipX = pad + prefixW;
+        chipY += chipH + rowGap;
+      }
+      const dashAttr = col.dash !== 'none' ? ` stroke-dasharray="${col.dash}"` : '';
+      const chipFill = isBw ? '#ffffff' : col.fill;
+      const chipStrokeW = isBw ? '1.5' : '1.6';
+      eqChipsSvg += `<rect x="${chipX}" y="${chipY}" width="${cw}" height="${chipH}" rx="6" fill="${chipFill}" stroke="${col.stroke}" stroke-width="${chipStrokeW}"${dashAttr}/>`;
+      if (isBw) {
+        eqChipsSvg += renderBwMarkerSvg(col.shape, chipX + 10, chipY + chipH / 2, 3.4);
+      } else {
+        eqChipsSvg += `<circle cx="${chipX + 10}" cy="${chipY + chipH / 2}" r="3.6" fill="${col.stroke}"/>`;
+      }
+      eqChipsSvg += `<text x="${chipX + (isBw ? 20 : 19)}" y="${chipY + 15}" font-family="monospace" font-size="11.5" font-weight="700" fill="${isBw ? '#000000' : 'var(--text-primary)'}">${esc(txt)}</text>`;
+      chipX += cw + 5;
+      if (opW > 0) {
+        eqChipsSvg += `<text x="${chipX + 4}" y="${chipY + 15}" font-family="monospace" font-size="12" font-weight="800" fill="${isBw ? '#000000' : 'var(--text-muted)'}">${opStr}</text>`;
+        chipX += 14;
+      }
+    });
+    chipY += chipH;
+  }
+
+  const titleH = (chipY - pad) + 14;
+  const gridLeft = pad + Math.round((contentMinW - (hdrW + gridW)) / 2);
+  const ox = gridLeft + hdrW;
+  const oy = pad + titleH;
+  const svgW = pad * 2 + contentMinW;
+  const svgH = oy + hdrH + gridH + pad;
+  const cellTopY = oy + hdrH;
 
   const rowLabel = nVars === 1 ? '' : a.varNames.slice(0, geom.rowVars.length).join('');
   const colLabel = a.varNames.slice(geom.rowVars.length).join('');
@@ -456,11 +673,11 @@ export function buildKmapExportSvg() {
     }
   }
 
-  const cellDots = new Map();
+  const cellMarkers = new Map();
   let loopsSvg = '';
   if (!qm.isConst) {
     qm.implicants.forEach((imp, idx) => {
-      const col = LOOP_COLORS[idx % LOOP_COLORS.length];
+      const col = palette[idx % palette.length];
       const matchedRows = new Set();
       const matchedCols = new Set();
       for (let r = 0; r < nRows; r++) {
@@ -469,8 +686,8 @@ export function buildKmapExportSvg() {
           if (patternCovers(imp.pattern, m, nVars)) {
             matchedRows.add(r);
             matchedCols.add(c);
-            if (!cellDots.has(m)) cellDots.set(m, []);
-            cellDots.get(m).push(col.stroke);
+            if (!cellMarkers.has(m)) cellMarkers.set(m, []);
+            cellMarkers.get(m).push({ stroke: col.stroke, shape: col.shape });
           }
         }
       }
@@ -489,15 +706,15 @@ export function buildKmapExportSvg() {
           const openRight = wrapH && c1 === nCols - 1;
 
           const left = ox + (openLeft ? 0 : (c0 * geom.cellW + inset));
-          const top = oy + (openTop ? 0 : (r0 * geom.cellH + inset));
+          const top = cellTopY + (openTop ? 0 : (r0 * geom.cellH + inset));
           const right = ox + (openRight ? gridW : ((c1 + 1) * geom.cellW - inset));
-          const bottom = oy + (openBottom ? gridH : ((r1 + 1) * geom.cellH - inset));
+          const bottom = cellTopY + (openBottom ? gridH : ((r1 + 1) * geom.cellH - inset));
 
-          loopsSvg += `<rect x="${left}" y="${top}" width="${Math.max(6, right - left)}" height="${Math.max(6, bottom - top)}" rx="${(openTop || openBottom || openLeft || openRight) ? 0 : 8}" fill="${col.fill}" stroke="none"/>`;
-          if (!openTop) loopsSvg += `<line x1="${left}" y1="${top}" x2="${right}" y2="${top}" stroke="${col.stroke}" stroke-width="2.2" stroke-linecap="round"${dashAttr}/>`;
-          if (!openRight) loopsSvg += `<line x1="${right}" y1="${top}" x2="${right}" y2="${bottom}" stroke="${col.stroke}" stroke-width="2.2" stroke-linecap="round"${dashAttr}/>`;
-          if (!openBottom) loopsSvg += `<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="${col.stroke}" stroke-width="2.2" stroke-linecap="round"${dashAttr}/>`;
-          if (!openLeft) loopsSvg += `<line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="${col.stroke}" stroke-width="2.2" stroke-linecap="round"${dashAttr}/>`;
+          const { fillD, strokeD } = buildRoundedOpenRectPath(left, top, right, bottom, 8, openTop, openRight, openBottom, openLeft);
+          loopsSvg += `<path d="${fillD}" fill="${col.fill}" stroke="none"/>`;
+          if (strokeD) {
+            loopsSvg += `<path d="${strokeD}" fill="none" stroke="${col.stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"${dashAttr}/>`;
+          }
         }
       }
     });
@@ -505,48 +722,58 @@ export function buildKmapExportSvg() {
 
   let gridSvg = '';
   // Corner + headers
-  gridSvg += `<rect x="${pad}" y="${pad + titleH}" width="${hdrW}" height="${hdrH}" fill="var(--bg-elevated)" stroke="var(--border-color)" stroke-width="1"/>`;
-  gridSvg += `<text x="${pad + hdrW / 2}" y="${pad + titleH + hdrH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="var(--text-secondary)">${esc(cornerLabel)}</text>`;
+  gridSvg += `<rect x="${gridLeft}" y="${oy}" width="${hdrW}" height="${hdrH}" fill="var(--bg-elevated)" stroke="var(--border-color)" stroke-width="1"/>`;
+  gridSvg += `<text x="${gridLeft + hdrW / 2}" y="${oy + hdrH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="700" fill="var(--text-secondary)">${esc(cornerLabel)}</text>`;
   for (let c = 0; c < nCols; c++) {
     const x = ox + c * geom.cellW;
-    gridSvg += `<rect x="${x}" y="${pad + titleH}" width="${geom.cellW}" height="${hdrH}" fill="var(--bg-elevated)" stroke="var(--border-color)" stroke-width="1"/>`;
-    gridSvg += `<text x="${x + geom.cellW / 2}" y="${pad + titleH + hdrH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="var(--text-secondary)">${geom.colCodes[c]}</text>`;
+    gridSvg += `<rect x="${x}" y="${oy}" width="${geom.cellW}" height="${hdrH}" fill="var(--bg-elevated)" stroke="var(--border-color)" stroke-width="1"/>`;
+    gridSvg += `<text x="${x + geom.cellW / 2}" y="${oy + hdrH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="var(--text-secondary)">${geom.colCodes[c]}</text>`;
   }
   for (let r = 0; r < nRows; r++) {
-    const y = oy + r * geom.cellH;
-    gridSvg += `<rect x="${pad}" y="${y}" width="${hdrW}" height="${geom.cellH}" fill="var(--bg-elevated)" stroke="var(--border-color)" stroke-width="1"/>`;
-    gridSvg += `<text x="${pad + hdrW / 2}" y="${y + geom.cellH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="var(--text-secondary)">${geom.rowCodes[r] || '—'}</text>`;
+    const y = cellTopY + r * geom.cellH;
+    gridSvg += `<rect x="${gridLeft}" y="${y}" width="${hdrW}" height="${geom.cellH}" fill="var(--bg-elevated)" stroke="var(--border-color)" stroke-width="1"/>`;
+    gridSvg += `<text x="${gridLeft + hdrW / 2}" y="${y + geom.cellH / 2 + 4}" text-anchor="middle" font-family="monospace" font-size="12" font-weight="700" fill="var(--text-secondary)">${geom.rowCodes[r] || '—'}</text>`;
   }
   // Cells
   for (let r = 0; r < nRows; r++) {
     for (let c = 0; c < nCols; c++) {
       const x = ox + c * geom.cellW;
-      const y = oy + r * geom.cellH;
+      const y = cellTopY + r * geom.cellH;
       const m = cellMinterms[r * nCols + c];
       const val = normalizeBitVal(outObj.values[m]);
-      const vColor = val === 'X' ? 'var(--edit-color)' : (val === 1 ? 'var(--wire-1)' : 'var(--text-muted)');
-      gridSvg += `<rect x="${x}" y="${y}" width="${geom.cellW}" height="${geom.cellH}" fill="var(--bg-card)" stroke="var(--border-color)" stroke-width="1"/>`;
+      const cellFill = isBw && val === 'X' ? '#f1f5f9' : 'var(--bg-card)';
+      const vColor = isBw
+        ? (val === 1 ? '#000000' : (val === 'X' ? '#000000' : '#6b7280'))
+        : (val === 'X' ? 'var(--edit-color)' : (val === 1 ? 'var(--wire-1)' : 'var(--text-muted)'));
+      const vWeight = isBw ? (val === 1 ? '900' : (val === 'X' ? '800' : '600')) : '800';
+      const vStyle = isBw && val === 'X' ? ' font-style="italic"' : '';
+      gridSvg += `<rect x="${x}" y="${y}" width="${geom.cellW}" height="${geom.cellH}" fill="${cellFill}" stroke="var(--border-color)" stroke-width="1"/>`;
       gridSvg += `<text x="${x + 5}" y="${y + 12}" font-family="monospace" font-size="9.5" font-weight="600" fill="var(--text-muted)">${m}</text>`;
-      gridSvg += `<text x="${x + geom.cellW / 2}" y="${y + geom.cellH / 2 + 6}" text-anchor="middle" font-family="monospace" font-size="17" font-weight="800" fill="${vColor}">${val === 'X' ? 'X' : val}</text>`;
-      const dots = cellDots.get(m) || [];
-      dots.forEach((dColor, di) => {
-        const cx = x + geom.cellW - 8 - (dots.length - 1 - di) * 9;
-        gridSvg += `<circle cx="${cx}" cy="${y + geom.cellH - 8}" r="3.2" fill="${dColor}"/>`;
+      gridSvg += `<text x="${x + geom.cellW / 2}" y="${y + geom.cellH / 2 + 6}" text-anchor="middle" font-family="monospace" font-size="17" font-weight="${vWeight}"${vStyle} fill="${vColor}">${val === 'X' ? 'X' : val}</text>`;
+      const markers = cellMarkers.get(m) || [];
+      markers.forEach((mk, di) => {
+        const step = isBw ? 10 : 9;
+        const cx = x + geom.cellW - 8 - (markers.length - 1 - di) * step;
+        if (isBw) {
+          gridSvg += renderBwMarkerSvg(mk.shape, cx, y + geom.cellH - 8, 2.9);
+        } else {
+          gridSvg += `<circle cx="${cx}" cy="${y + geom.cellH - 8}" r="3.2" fill="${mk.stroke}"/>`;
+        }
       });
     }
   }
 
   const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">
   <rect width="${svgW}" height="${svgH}" fill="var(--bg-panel)"/>
-  <text x="${pad}" y="${pad + 14}" font-family="sans-serif" font-size="11" font-weight="700" fill="var(--text-muted)">K-MAP (${mode.toUpperCase()}) — ${esc(outObj.label)}</text>
-  <text x="${pad}" y="${pad + 33}" font-family="monospace" font-size="13" font-weight="800" fill="var(--text-primary)">${esc(outObj.label)} = ${esc(eqStr)}</text>
+  <text x="${pad}" y="${pad + 14}" font-family="sans-serif" font-size="11" font-weight="700" fill="var(--text-muted)">MINIMIZED ${mode.toUpperCase()} — ${esc(outObj.label)}</text>
+  ${eqChipsSvg}
   ${gridSvg}
   ${loopsSvg}
 </svg>`;
-  return resolveCssVarsInSvg(rawSvg);
+  return resolveCssVarsInSvg(rawSvg, themeMode);
 }
 
-export function buildWaveExportSvg() {
+export function buildWaveExportSvg(themeMode = 'current') {
   const a = state.analysis;
   if (!a || a.tooManyVars || a.varNames.length === 0 || a.outputs.length === 0) return null;
   renderWaveformPanel();
@@ -557,9 +784,10 @@ export function buildWaveExportSvg() {
   const pad = 16;
   const svgW = w + pad * 2;
   const svgH = h + pad * 2;
+  const inner = themeMode === 'print-bw' ? sanitizeSvgForBw(svgEl.innerHTML) : svgEl.innerHTML;
   const rawSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}">
   <rect width="${svgW}" height="${svgH}" fill="var(--bg-code)"/>
-  <g transform="translate(${pad},${pad})">${svgEl.innerHTML}</g>
+  <g transform="translate(${pad},${pad})">${inner}</g>
 </svg>`;
-  return resolveCssVarsInSvg(rawSvg);
+  return resolveCssVarsInSvg(rawSvg, themeMode);
 }
