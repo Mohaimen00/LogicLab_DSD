@@ -39,12 +39,12 @@
 | :--- | :--- |
 | **Circuit Board** | Interactive CAD canvas with `A`–`D` switches, `CONST` (`VCC`/`GND`), LEDs, `7-SEG` display, `2–4` input gates, magnet snapping, and alignment guides |
 | **Equation Parser** | Converts plain English (`AND`, `OR`, `XOR`, `NOT`) and symbolic math (`+`, `·`, `'`, `⊕`) directly into circuits or truth tables |
-| **Truth Table** | Bidirectional `2^N` table — click any row to drive the board live, or click output cells to cycle `0 → 1 → X` (don't-care) |
+| **Truth Table** | Bidirectional `2^N` table with crisp `#` / Input→Output dividers, click-to-test rows, `0 → 1 → X` don't-care cycling, and 2× PNG export |
 | **Karnaugh Maps** | 1–4 variable Gray-code K-Maps with SOP/POS toggling, don't-care (`X`) grouping, wrap-around open loops, and hover-to-highlight chips |
-| **Logic Minimizer** | Exact Quine–McCluskey + `XOR`/`XNOR` factoring + shared sub-expression synthesis across **6 gate styles** with hover-to-trace bus schematics |
-| **Waveform Viewer** | Binary digital timing diagram (`10 ns/step`), interactive time-slice probing, `▶ Play`, and **`Delay 1ns`** hazard/glitch detection |
+| **Logic Minimizer** | Exact Quine–McCluskey + `XOR`/`XNOR` factoring + shared sub-expression synthesis across **6 gate styles**, one-click **Copy** equations, and standard Boolean notation (`·`, `+`, `'`, `⊕`, `(A ⊕ B)'`) |
+| **Waveform Viewer** | Defaults to **Ideal (no delay)**; Binary timing diagram (`10 ns/step`), higher-contrast dividers, color-coded footer (blue inputs, green outputs), `▶ Play`, and **`Delay 1ns`** hazard detection |
 | **VHDL Export** | One-click download of IEEE 1164 `design.vhd` (**Dataflow**, **Behavioral**, **Structural**) plus self-checking `testbench.vhd` |
-| **Save & PNG Export** | Automatic browser autosave, validated `.json` Save/Load, and **2× PNG exports** in **As Is**, **Print-Ready Colored**, or **Print-Ready B&W** |
+| **Save & PNG Export** | Automatic browser autosave, validated `.json` Save/Load, and distinct **`⬇ Export PNG`** buttons across all **5 views** (Board, Minimized, Truth Table, K-Map, Waveform) in 3 themes |
 
 ---
 
@@ -73,7 +73,7 @@
 
 ## Print-Ready 2× PNG Exports
 
-Every **PNG** export button (**Circuit Board**, **Minimized Circuit**, **K-Map**, and **Timing Waveform**) opens a **PNG Export Theme** picker so you can download lab-report-ready 2× figures tailored to where you'll use them:
+Every distinct violet **`⬇ Export PNG`** button (**Circuit Board**, **Minimized Circuit**, **Truth Table**, **K-Map**, and **Timing Waveform**) opens a **PNG Export Theme** picker so you can download lab-report-ready 2× figures tailored to where you'll use them. On the Circuit Board and Minimized Circuit views, the export pill sits separately at the top-right away from the zoom controls (`− Fit +`).
 
 1. **As Is (Current Theme)** — matches your active Dark or Light workspace theme (`logiclab-<view>.png`).
 2. **Print-Ready Colored** — crisp pure `#ffffff` paper background, dark ink, and vivid print-safe signal and K-Map colors (`logiclab-<view>-print-color.png`).
@@ -99,6 +99,7 @@ Every **PNG** export button (**Circuit Board**, **Minimized Circuit**, **K-Map**
 </table>
 
 > **Other B&W Print Adaptations**
+> * **Truth Table:** Pure white background with crisp `#000000` outer frame and Input→Output divider, bold `1`, muted gray `0`, and shaded italic `X` (`logiclab-truthtable-print-bw.png`).
 > * **Circuit Board & Minimized Schematic:** HIGH (`1`) wires draw thicker in `#000000` vs thinner `#64748b` LOW (`0`) wires; `1` badges/LEDs invert to solid black with white text; `7-SEG` renders black lit segments on a white screen.
 > * **Timing Waveform:** Crisp `#000000` square waves, light grayscale pulse shading, dashed `X` bands, and bold monochrome hazard indicators.
 
@@ -141,6 +142,7 @@ flowchart LR
     EV --> W
     OPT --> V
     QM --> K
+    T --> EX
     M --> EX
     K --> EX
     W --> EX
@@ -158,7 +160,7 @@ flowchart LR
 * **Cycle Protection & Split Pane:** Feedback loops are blocked automatically. Drag the vertical divider between the board and analysis panel (or double-click it to reset) to customize your workspace layout.
 
 ### 2. Natural Boolean Equation Parser
-Type equations using plain words or textbook symbols with a live parsed preview. Press **`Enter`** (**Draw Equation**) to build the gate network on the board, or **`Shift + Enter`** (**Fill Table**) to populate the Truth Table and K-Map directly.
+Type equations using plain words or textbook symbols with a live parsed preview. Press **`Enter`** (**Draw Equation**) to build the gate network on the board, or **`Shift + Enter`** (**Fill Table**) to populate the Truth Table and K-Map directly. Displayed output always uses standard Boolean algebra notation (**`·`**, **`+`**, **`'`**, **`⊕`**, **`(A · B)'`**, **`(A + B)'`**, **`(A ⊕ B)'`**), while silently accepting math/logic symbols (**`⊙`**, **`∧`**, **`∨`**, **`¬`**, **`↑`**, **`↓`**) if pasted.
 
 <details>
 <summary><strong>View Equation Syntax &amp; Examples</strong></summary>
@@ -178,6 +180,7 @@ Type equations using plain words or textbook symbols with a live parsed preview.
 </details>
 
 ### 3. Bidirectional Truth Table, Don't-Cares (`X`) & K-Maps
+* High-contrast table styling separates the `#` index column, Input→Output boundary, and alternating rows so values are effortless to scan. Export directly via the **`⬇ Export PNG`** button in the Truth Table toolbar.
 * Click any **Truth Table** row to drive those input values live onto the Circuit Board and `7-SEG` display.
 * Click any output cell in either the **Truth Table** or **K-Map** to cycle **`0 → 1 → X` (don't-care)**. On 4-input `7-SEG` circuits, use the one-click **`Mark 10–15 as X (BCD)`** helper to mark unused BCD states automatically.
 * **Textbook K-Maps:** Toggle between **SOP (`1`s)** and **POS (`0`s)** with exact Gray-code wrap-around open loops, overlap dots, and hover-to-highlight term chips.
@@ -185,7 +188,7 @@ Type equations using plain words or textbook symbols with a live parsed preview.
 ### 4. Logic Minimization & 6 Gate Styles
 Combines exact **Quine–McCluskey** minimization (with cyclic-core handling and don't-care expansion) with automatic **`XOR` / `XNOR` parity factoring** and **multi-output common sub-expression sharing (CSE)** — e.g., keeping a Full Adder at 5 gates.
 
-The **Minimized Boolean Equations** panel updates automatically to match the selected minimization method:
+The **Minimized Boolean Equations** panel updates automatically to match the selected minimization method using textbook Boolean notation (`(A ⊕ B)'` for XNOR, `(A · B)'` for NAND, `(A + B)'` for NOR). Each equation card includes a **`Copy`** button so students can paste, edit, and rebuild it directly in the Equation Bar.
 
 | # | Gate Style | Description |
 | :-: | :--- | :--- |
@@ -197,7 +200,9 @@ The **Minimized Boolean Equations** panel updates automatically to match the sel
 | **6** | **NOR Gates Only** | Universal NOR-only implementation (inverters via tied NORs) |
 
 ### 5. Timing Waveform, Unit-Delay (`1ns`) & Hazard Detection
-* Plots Binary digital square waves across every input combination (`10 ns` per time slice).
+* Defaults to **Ideal (no delay)** on startup and whenever loading a preset.
+* Plots Binary digital square waves across every input combination (`10 ns` per time slice) with crisp grid dividers and a stronger horizontal separator between **IN** and **OUT** tracks.
+* The bottom status readout color-codes **inputs in blue** and **outputs in green** (amber for `X` don't-cares) to match their waveform tracks.
 * Click any slice or press **`▶ Play`** to step through cycles and drive the Circuit Board live.
 * Switch to **`Delay 1ns`** to simulate `1 ns/gate` unit propagation delay and automatically flag **static-1**, **static-0**, and **dynamic hazards (glitches)** with a live badge.
 
